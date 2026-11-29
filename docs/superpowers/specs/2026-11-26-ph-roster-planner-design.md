@@ -1,7 +1,12 @@
 # PH Roster Planner — Implementation Design
 
-Date: 2026-11-26. Source spec: `docs/source-spec.md` (dated 19 Nov 2026). This document adds the
-decisions the source spec leaves open. Where the two differ, this document wins.
+Date: 2026-11-26. Last updated: 2026-11-29. Source spec: `docs/source-spec.md` (dated 19 Nov
+2026). This document adds the decisions the source spec leaves open. Where the two differ, this
+document wins.
+
+Status (2026-11-29): implemented as described here. The first Windows build ran to completion and
+the VBA self-test passed on all 9 scenarios. Section 13 lists what changed during and after
+implementation; section 12 lists what is still unverified.
 
 ## 1. Delivery and verification
 
@@ -15,6 +20,9 @@ decisions the source spec leaves open. Where the two differ, this document wins.
 - The development container is Linux with no Excel. Python code and tests run there. VBA and
   `build.ps1` cannot be executed there; they are verified by code review and static checks, then
   by the user running the build and the "Run self-test" macro on Windows.
+- A GitHub Actions workflow (`.github/workflows/ci.yml`) runs the Python tests, the VBA static
+  checker and a fixture drift check on every push and pull request. It cannot build the workbook
+  or run the VBA self-test.
 - The Python twin is the executable reference. It generates the expected results stored in
   `fixtures/`. The VBA self-test runs the same scenarios in memory and compares cell by cell.
 - Parity rules for both engines: identical step order, identical candidate order, ratios compared
@@ -135,11 +143,18 @@ After each date, active and standby counts are updated.
 
 "Generate roster" stops with one message listing every problem found:
 
-- Staff: blank or duplicate names, Senior not Y/N, unknown words in Cannot do.
-- Holidays: blank names, invalid dates, dates outside the Settings year, duplicate dates.
+- Staff: blank or duplicate names, names that are not plain ASCII, the name GAP (the Roster uses
+  that text for an empty slot), Senior not Y/N, unknown words in Cannot do.
+- Holidays: blank names, names that are not plain ASCII, invalid dates, dates outside the
+  Settings year, duplicate dates.
 - LastYear: unknown staff names, holiday names not present in Holidays, blank Slot.
 - Leave: unknown staff names, invalid dates, From after To, unknown Shift.
-- Settings: Year not a whole number, counts outside 0 to 9, switches not Y/N.
+- Settings: a missing key, Year not a 4-digit whole number from 1900 to 9999, counts outside 0 to
+  9, switches not Y/N.
+
+A date must be a real calendar date written `yyyy-mm-dd` with a year of 1900 or later. Row numbers
+in messages count data rows: row 1 is the first row under the header, and blank rows are not
+counted.
 
 ## 7. Review, approvals and re-runs
 
@@ -203,11 +218,11 @@ Summary and checked in the normal-year scenario.
 
 | Path | Purpose |
 | --- | --- |
-| `src/vba/modTypes.bas` | Constants and data types |
-| `src/vba/modRules.bas` | Eligibility for rules 3 to 7; rule checker |
-| `src/vba/modEngine.bas` | Per-date search, year loop, fairness order |
-| `src/vba/modReview.bas` | Review reasons and candidates |
-| `src/vba/modIO.bas` | Read input sheets into arrays; write Roster, Review, Summary |
+| `src/vba/modTypes.bas` | Constants, shared state and small helpers |
+| `src/vba/modRules.bas` | Eligibility for rules 3 to 7; fairness order |
+| `src/vba/modEngine.bas` | Per-date search, lower bound, year loop |
+| `src/vba/modReview.bas` | Review reasons and candidates; writes the Review sheet; rule checker; ratio and spread text |
+| `src/vba/modIO.bas` | Read input sheets into arrays; write Roster, Summary and Approvals; reload a saved result from the sheets |
 | `src/vba/modValidate.bas` | Input validation |
 | `src/vba/modHolidays.bas` | Expand long weekends |
 | `src/vba/modApprovals.bas` | Apply approvals and regenerate |
@@ -215,7 +230,9 @@ Summary and checked in the normal-year scenario.
 | `src/vba/modSelfTest.bas` | Self-test |
 | `src/vba/modMain.bas` | Button entry points |
 | `python/roster/` | Twin of types, rules, engine, review, validation, holidays, approvals; CSV loader; fixture generator |
-| `python/tests/` | pytest suite |
+| `python/tests/` | pytest suite, including Python/VBA parity tests |
+| `.github/workflows/ci.yml` | CI: Python tests, VBA static checks, fixture drift check |
+| `docs/images/` | Pictures for the README, drawn from the expected results in `fixtures/` |
 | `tools/check_vba.py` | Static checks on VBA sources (ASCII only, CRLF, Option Explicit, balanced blocks) |
 | `build/build.ps1` | Builds the workbook on Windows |
 | `fixtures/` | Scenario inputs and expectations |
@@ -302,6 +319,46 @@ Other
 
 ## 12. Limits
 
-- VBA and `build.ps1` are not executed before the user's first Windows build. Expect at least one
-  round of fixes after that first run.
+- The button macros (Expand long weekends, Generate roster, Apply approvals, Start new year) have
+  not yet been confirmed in everyday use. The self-test covers the roster logic in memory; it
+  does not read or write the user's sheets.
 - The 2027 sample holiday dates are not checked against the official list.
+- CI cannot compile VBA or run the build; a change under `src/vba` or `build/` needs a Windows
+  build to confirm the self-test still passes.
+- An exempt person placed on standby for a date cannot also be approved into a GAP on that date
+  (rule 3).
+
+## 13. Changes during and after implementation
+
+Reviews during implementation
+
+- Score: the third component became a penalty (2 per unmet senior or special coag requirement, 1
+  per special coag standby fallback). The original fallback count had no valid lower bound, so the
+  early stop could return a non-minimal roster. Sections 5 and 11 describe the corrected form.
+- Validation: Year must be 4 digits from 1900 to 9999; dates need a year of 1900 or later; a staff
+  member cannot be named GAP (section 6).
+- Scenarios: `cny` and `rest_after_night` were reworked so that switching rule 7 off changes the
+  roster; the tests assert this.
+- Last-row detection in the VBA uses `Range.Find`, so rows hidden by a filter are still read and
+  formatted-but-empty rows are not.
+- Self-test: a runtime error in one scenario is reported for that scenario and the remaining
+  scenarios still run.
+- Apply approvals leaves the sheets untouched when no approval was applied, so the user's Approve
+  entries are kept.
+- VBA kind constants are named `K_DAY`, `K_EVE`, `K_NIGHT`, `K_SBY_DE`, `K_SBY_N`, because `Day`
+  is a VBA function name. Other constants keep the Python names.
+
+First Windows build
+
+- A PC without desktop Excel registered for automation fails at start with "Class not
+  registered"; the build needs desktop Excel.
+- PowerShell's COM binder remembers the type of the first value assigned to a property name and
+  rejects other types with a cast error. `build.ps1` therefore writes cell values one cell at a
+  time through `InvokeMember` (`Set-ComProp`), and hides sheets the same way.
+- The build then completed and the self-test printed `PASS: 9 scenarios`.
+
+Added afterwards
+
+- A note on cell A1 of every sheet says what the sheet is for. The macros clear notes only from
+  row 2 down, so these notes stay.
+- CI workflow, and README pictures drawn from the fixtures.

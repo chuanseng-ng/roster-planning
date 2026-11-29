@@ -1,5 +1,7 @@
 # PH Roster Planner Implementation Plan
 
+> **Status (2026-11-29): completed.** All 15 tasks were implemented and reviewed, and the first Windows build passed the VBA self-test on all 9 scenarios. This plan is kept as a record of how the work was done; it is not kept in step with later changes. For current behaviour see the design (`docs/superpowers/specs/2026-11-26-ph-roster-planner-design.md`, especially section 13) and `README.md`. Known differences from this plan: the VBA kind constants are named `K_DAY`, `K_EVE`, `K_NIGHT`, `K_SBY_DE`, `K_SBY_N`; the build script writes cells one at a time instead of as 2-D arrays; validation also rejects a staff member named GAP and years outside 1900 to 9999.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build an Excel VBA workbook that generates the public-holiday active and standby roster, with a Python twin of the engine that is tested here and supplies the expected results for the workbook's self-test.

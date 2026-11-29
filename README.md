@@ -1,61 +1,207 @@
 # PH Roster Planner
 
-This is an Excel workbook with macros that plans the staff roster for public holidays. A build script creates the workbook from the files in this repository, and the roster logic is written in VBA with a Python twin used for checking.
+[![CI](https://github.com/chuanseng-ng/roster-planning/actions/workflows/ci.yml/badge.svg)](https://github.com/chuanseng-ng/roster-planning/actions/workflows/ci.yml)
+![Platform: Windows desktop Excel](https://img.shields.io/badge/platform-Windows%20desktop%20Excel-217346)
+![Excel VBA](https://img.shields.io/badge/macros-Excel%20VBA-185C37)
+![Python 3.13](https://img.shields.io/badge/reference%20engine-Python%203.13-3776AB)
+
+An Excel workbook with macros that plans the active and standby staff roster for every Singapore public-holiday date in a year. It never breaks a rule on its own: any slot it cannot fill within the rules is left as a GAP and listed for you to decide.
+
+The roster logic exists twice: in VBA inside the workbook, and in Python as a tested reference. A build script assembles the workbook from the files in this repository and checks the VBA against the Python results.
+
+## Status
+
+- The first Windows build completed and the workbook's built-in self-test passed on all 9 scenarios, so the VBA reproduces the Python reference results.
+- The Python tests and the VBA source checks run automatically on every push (the CI badge above).
+- The buttons (Expand long weekends, Generate roster, Apply approvals, Start new year) have not yet been confirmed in everyday use. The self-test exercises the roster logic in memory, not the reading and writing of your sheets.
+- The 2027 holiday dates in the sample data are unverified. Check them against the official MOM list before relying on a roster.
+
+## What it produces
+
+Each holiday date gets 7 people: 5 active (Day 1, Day 2, Evening, Night 1, Night 2) and 2 standby. This is the Roster for the sample year, with fictional staff:
+
+![Sample roster for the sample year](docs/images/roster-sample.png)
+
+When a rule cannot be met, the slot is left as GAP and the Review sheet says why and who could be approved into it:
+
+![A GAP on the Roster and its Review row](docs/images/gap-review-sample.png)
+
+Both pictures are drawn from the expected results in `fixtures/`, not captured from Excel. In the workbook, GAP cells are pink and exceptions you approved are yellow.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Inputs
+        Staff
+        Holidays
+        LastYear
+        Leave
+        Settings
+    end
+    Holidays -. Expand long weekends .-> Holidays
+    Inputs --> Gen([Generate roster])
+    Gen --> Roster
+    Gen --> Review
+    Gen --> Summary
+    Review -- you type a name in Approve --> Apply([Apply approvals])
+    Apply --> Roster
+    Roster -. Start new year .-> LastYear
+```
+
+| Sheet | Kind | What it holds |
+| --- | --- | --- |
+| Staff | Input | Name, Title, Senior (Y/N), Role (comma-separated; `Special Coag` marks special coag staff), Cannot do (Day, Evening, Night) |
+| Holidays | Input | Holiday name, Date, Added (Y on rows the long-weekend button created) |
+| LastYear | Input | Who was rostered on each holiday last year |
+| Leave | Input | Staff name, From date, To date, Shift (All, Day, Evening, Night) |
+| Settings | Input | Year, number of slots of each kind, a Y/N switch per rule |
+| Roster | Output | One row per date with the person in each slot |
+| Review | Output | One row per GAP: rule not met, reason, candidates, and an Approve column for you |
+| Summary | Output | Per person: active slots, eligible dates, ratio, standby slots; plus the spread |
+
+Hovering over cell A1 on any sheet shows a short note on what that sheet is for.
+
+### Rules
+
+The macro never breaks these. Rules 1, 2, 4, 5, 6 and 7 can each be switched off on the Settings sheet.
+
+| # | Rule |
+| --- | --- |
+| 1 | Each group (day + evening; night) has a senior in an active slot. |
+| 2 | Each group has a special coag person in an active slot; if none can be, one is that group's standby. |
+| 3 | A person fills at most one slot per date. |
+| 4 | Anyone active on a holiday last year (matched by holiday name) is not active on that holiday this year. They may be standby. |
+| 5 | A person on leave is not placed in that shift or its standby. Shift All blocks the whole date. |
+| 6 | A person is never placed in a shift listed in their Cannot do column, or its standby. |
+| 7 | After an active night slot, a person can only take a night slot or Standby N on the next calendar day. |
+
+Fairness decides who is tried first: the person with the lowest ratio of active slots so far to eligible dates this year, then the fewest standby slots, then name. In the sample year the spread between the highest and lowest ratio is 0.5000, because every date needs a senior in each group and there are only 6 seniors.
+
+When several rosters have the same number of GAPs, the planner prefers the one with fewer GAPs in active slots, and then the one that keeps the senior and special coag rules satisfied (using the standby fallback for special coag where needed).
 
 ## Requirements
 
-- Windows with desktop Excel (version 16, that is Excel 2016 or later, including Microsoft 365).
+- Windows with desktop Excel 2016 or later, including Microsoft 365. Excel for the web cannot be used for the build.
 - Excel must trust access to the VBA project. In Excel: File > Options > Trust Center > Trust Center Settings > Macro Settings, tick "Trust access to the VBA project object model", click OK, then close Excel.
+
+The finished workbook can be copied to any Windows PC with desktop Excel; only the build needs the trust setting.
 
 ## Build
 
 Open PowerShell in the repository folder and run:
 
-    powershell -ExecutionPolicy Bypass -File build\build.ps1
+```bash
+powershell -ExecutionPolicy Bypass -File build\build.ps1
+```
 
-The script opens Excel in the background (the Excel window appears while the self-test runs), builds the workbook, saves it as `dist\PHRosterPlanner.xlsm` and runs the built-in self-test. What the result means:
+The script opens Excel in the background (the Excel window appears while the self-test runs), builds the workbook, saves it as `dist\PHRosterPlanner.xlsm` and runs the built-in self-test. Loading the hidden Test sheet can take a minute. A successful build ends with:
+
+```
+PASS: 9 scenarios
+```
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The self-test printed PASS. The workbook is ready to use. |
+| 1 | The trust setting above is switched off. |
 | 2 | The self-test ran and printed FAIL lines. The workbook is saved, but a rule does not behave as designed. Send the printed lines to the developer. |
 | 3 | Excel could not run the self-test, usually because the VBA has a compile error. Open `dist\PHRosterPlanner.xlsm`, press Alt+F11, then choose Debug > Compile VBAProject to find the line. |
+| 4 | Something else went wrong while building; the message printed above it says what. |
 
-Exit code 1 means the trust setting above is switched off. Exit code 4 means something else went wrong while building; the message printed above it says what. In every case where the workbook was saved, it is kept.
+The printed PASS or FAIL lines are the result to go by. If the script seems stuck, look for an Excel or VBA dialog.
 
-To see the exit code after the script ends, run:
-
-    echo $LASTEXITCODE
-
-If the script seems stuck, look for an Excel or VBA dialog.
+If the build stops with "Class not registered", that PC has no desktop Excel registered for automation; build on a PC that has it.
 
 ## First run
 
 1. Open `dist\PHRosterPlanner.xlsm` and click Enable Content (enable macros).
-2. The workbook comes with fictional sample data. Replace it with your own on the Staff, Holidays, LastYear and Leave sheets, and check the Settings sheet (year, number of slots, rule switches). Keep the header in row 1 of every sheet.
-3. On the Holidays sheet click "Expand long weekends" to add the neighbouring Saturday, Sunday or Monday around holidays that fall on a Friday, Saturday, Sunday or Monday (a Saturday or Sunday holiday adds the following Monday).
+2. The workbook comes with fictional sample data. Replace it with your own on the Staff, Holidays, LastYear and Leave sheets, and check the Settings sheet (year, number of slots, rule switches). Keep the header in row 1 of every sheet. A staff member cannot be named GAP.
+3. On the Holidays sheet click "Expand long weekends" to add the neighbouring Saturday, Sunday or Monday around holidays that fall on a Friday, Saturday, Sunday or Monday (a Saturday or Sunday holiday adds the following Monday). Added rows carry the same holiday name and can be edited or deleted.
 4. On the Settings sheet click "Generate roster". Problems in the input are shown in a message box, or listed on the Review sheet from cell I1 when there are many. Row numbers in these messages count data rows: row 1 is the first row under the header, and blank rows are not counted.
-5. Open the Roster sheet. Slots that could not be filled show GAP. Work through the Review sheet: each row says which rule was not met and who could be considered. Type a staff name in the Approve column for each row you want to fill. (Hovering over cell A1 on any sheet shows a short note on what that sheet is for.)
-6. On the Review sheet click "Apply approvals". Each approval asks for confirmation and lists the rules it would break. Later dates are regenerated around your choices. When at least one approval is applied, the Approve column is cleared, so entries that were skipped or declined must be typed again.
+5. Open the Roster sheet. Slots that could not be filled show GAP. Work through the Review sheet: each row says which rule was not met and who could be considered. Type a staff name in the Approve column for each row you want to fill. Any staff name is accepted, not only the listed candidates.
+6. On the Review sheet click "Apply approvals". Each approval asks for confirmation and lists the rules it would break. That date's other slots and all earlier dates stay as they are; later dates are regenerated around your choices. When at least one approval is applied, the Approve column is cleared, so entries that were skipped or declined must be typed again.
 
-The "Run self-test" button on the Settings sheet repeats the built-in check at any time.
+Clicking "Generate roster" again discards approvals, after asking. The "Run self-test" button on the Settings sheet repeats the built-in check at any time and does not touch your sheets.
 
 ## Starting a new year
 
-When the year is finished, click "Start new year" on the Settings sheet and confirm. The current roster becomes the LastYear sheet, Holidays, Leave, Roster, Review, Summary and Approvals are cleared, and the year in Settings goes up by one. Then enter the new holidays and leave and generate again.
+Save a copy first. Then click "Start new year" on the Settings sheet and confirm. The current roster's active assignments become the LastYear sheet; Holidays, Leave, Roster, Review, Summary and Approvals are cleared; and the year in Settings goes up by one. Enter the new holidays and leave and generate again.
+
+## How it is checked
+
+Nothing but Windows Excel can run VBA, so the roster logic was written and tested in Python first and then ported to VBA procedure by procedure. Shared scenarios tie the two together.
+
+```mermaid
+flowchart TD
+    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>216 tests]
+    Py --> Gen[gen_fixtures.py]
+    Scen[9 scenario inputs<br/>fixtures/] --> Gen
+    Gen --> Exp[Expected Roster, Review, Summary<br/>fixtures/*/expected_*.csv]
+    Exp --> TestSheet[Hidden Test sheet<br/>loaded by build.ps1]
+    VBA[VBA modules<br/>src/vba] --> Build[build.ps1<br/>Windows + Excel]
+    TestSheet --> Build
+    Build --> Self{VBA self-test:<br/>same results as Python?}
+    Self -- yes --> Pass[PASS: 9 scenarios]
+    Self -- no --> Fail[FAIL lines per scenario]
+    Tests --> CI[CI on every push]
+    Check[check_vba.py<br/>static checks on VBA text] --> CI
+    Parity[Parity tests<br/>names, constants, messages] --> CI
+```
+
+- **Python tests** cover each rule, the search, fairness, review rows, approvals and validation, and compare the search's early stop against the same search without it on random cases.
+- **Scenarios** each demonstrate one behaviour, for example an exempt senior leading to a GAP, special coag falling back to standby, or rest after night across consecutive dates.
+- **Parity tests** check that the VBA sources and the build script agree with the Python on constants, user-visible text, validation messages, sheet names and macro names.
+- **The VBA self-test** runs every scenario inside Excel and compares the result cell by cell with the Python expectation.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push and pull request, on Linux with Python 3.13:
+
+1. `python -m pytest python/tests -q`
+2. `python tools/check_vba.py src/vba`
+3. regenerates the fixtures and fails if they differ from the committed files
+
+CI cannot build the workbook or run the VBA self-test, because that needs desktop Excel. After changing anything under `src/vba` or `build/`, run the build on Windows and confirm it still prints PASS.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/vba/` | The eleven VBA modules, as text, imported into the workbook by the build |
+| `build/build.ps1` | Builds `dist\PHRosterPlanner.xlsm` on Windows and runs the self-test |
+| `python/roster/` | Python reference engine: model, validation, rules, fairness, search, review, operations, fixture generator |
+| `python/tests/` | pytest suite, including the Python/VBA parity tests |
+| `fixtures/` | Nine scenarios (inputs and expected results) and `testsheet.csv` for the hidden Test sheet; `normal_year` is the sample data shipped in the workbook |
+| `tools/check_vba.py` | Static checks on the VBA source text |
+| `docs/source-spec.md` | The original specification |
+| `docs/superpowers/specs/` | The implementation design, including every decision the original spec left open |
+| `docs/superpowers/plans/` | The implementation plan that was followed |
 
 ## Developing
 
 Run these from the repository root:
 
-    python -m pytest python/tests -q
-    python tools/check_vba.py src/vba
-    python python/roster/gen_fixtures.py
+```bash
+python -m pytest python/tests -q
+```
 
-The first runs the Python twin of the engine, the second checks the VBA source files, and the third regenerates the scenario files in `fixtures/`.
+```bash
+python tools/check_vba.py src/vba
+```
+
+```bash
+python python/roster/gen_fixtures.py
+```
+
+The first runs the Python tests, the second checks the VBA source files, and the third regenerates the expected results in `fixtures/` after an intended change to the engine.
+
+When changing roster behaviour, change the Python first with a test, port the same change to the matching VBA procedure, regenerate the fixtures, and rebuild on Windows so the self-test confirms the two still agree.
 
 ## Known limits
 
-- The VBA and the build script had not been executed before the first Windows build. Expect at least one round of fixes after that first run.
+- The buttons have not yet been confirmed in everyday use on real data; the self-test covers the roster logic, not sheet reading and writing.
 - The 2027 sample holiday dates have not been checked against the official list. Verify them (the Holidays sheet says "Sample dates - verify against MOM") before relying on the roster.
-- Each date's search stops after 200,000 placements; the Review sheet says when that happened.
+- Each date's search stops after 200,000 placements and keeps the best roster found; the Review sheet says when that happened. The sample year and the test scenarios stay far below this.
+- An exempt person who is placed on standby for a date cannot also be approved into a GAP on that date, because one person holds one slot per date.
+- Fairness covers the current year only.
