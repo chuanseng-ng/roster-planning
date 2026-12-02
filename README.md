@@ -95,6 +95,16 @@ Open PowerShell in the repository folder and run:
 powershell -ExecutionPolicy Bypass -File build\build.ps1
 ```
 
+Or, from Command Prompt in the repository folder:
+
+```bash
+build\build.cmd
+```
+
+You can also double-click `build\build.cmd` in File Explorer; the window then stays open until you press a key. `build.cmd` runs the same PowerShell script, so the result is the same, and it prints the exit code on its last line.
+
+**No PowerShell?** Both commands above need it. If PowerShell is blocked on your PC, build from inside Excel instead by following [docs/build-in-excel.md](docs/build-in-excel.md): you import one module into a blank workbook and run it. That route has not yet been tried on a real PC. If you only need to use the planner, skip building and get a copy of the finished `PHRosterPlanner.xlsm` from someone who has built it.
+
 The script opens Excel in the background (the Excel window appears while the self-test runs), builds the workbook, saves it as `dist\PHRosterPlanner.xlsm` and runs the built-in self-test. Loading the hidden Test sheet can take a minute. A successful build ends with:
 
 ```
@@ -134,7 +144,7 @@ Nothing but Windows Excel can run VBA, so the roster logic was written and teste
 
 ```mermaid
 flowchart TD
-    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>216 tests]
+    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>228 tests]
     Py --> Gen[gen_fixtures.py]
     Scen[9 scenario inputs<br/>fixtures/] --> Gen
     Gen --> Exp[Expected Roster, Review, Summary<br/>fixtures/*/expected_*.csv]
@@ -151,7 +161,7 @@ flowchart TD
 
 - **Python tests** cover each rule, the search, fairness, review rows, approvals and validation, and compare the search's early stop against the same search without it on random cases.
 - **Scenarios** each demonstrate one behaviour, for example an exempt senior leading to a GAP, special coag falling back to standby, or rest after night across consecutive dates.
-- **Parity tests** check that the VBA sources and the build script agree with the Python on constants, user-visible text, validation messages, sheet names and macro names.
+- **Parity tests** check that the VBA sources and the build script agree with the Python on constants, user-visible text, validation messages, sheet names and macro names, and that the two build paths (`build.ps1` and `modBuilder.bas`) create the same sheets, headers, buttons and notes.
 - **The VBA self-test** runs every scenario inside Excel and compares the result cell by cell with the Python expectation.
 
 ### CI
@@ -170,6 +180,9 @@ CI cannot build the workbook or run the VBA self-test, because that needs deskto
 | --- | --- |
 | `src/vba/` | The eleven VBA modules, as text, imported into the workbook by the build |
 | `build/build.ps1` | Builds `dist\PHRosterPlanner.xlsm` on Windows and runs the self-test |
+| `build/build.cmd` | Runs `build.ps1` from Command Prompt or by double-click |
+| `build/modBuilder.bas` | Builds the same workbook from inside Excel, for PCs without PowerShell |
+| `docs/build-in-excel.md` | Step-by-step guide for the in-Excel build |
 | `python/roster/` | Python reference engine: model, validation, rules, fairness, search, review, operations, fixture generator |
 | `python/tests/` | pytest suite, including the Python/VBA parity tests |
 | `fixtures/` | Nine scenarios (inputs and expected results) and `testsheet.csv` for the hidden Test sheet; `normal_year` is the sample data shipped in the workbook |
