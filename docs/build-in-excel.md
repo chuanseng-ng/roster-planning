@@ -23,9 +23,10 @@ This setting is only needed for building. You can untick it afterwards; the fini
 
 1. In Excel, open a **blank workbook**.
 2. Press **Alt+F11** to open the Visual Basic editor.
-3. Choose **File > Import File...**
-4. Browse to the project folder, open the `build` folder, and select `modBuilder.bas` (full path: `build\modBuilder.bas`). Click **Open**.
-5. In the Project pane on the left, open **Modules** and double-click **modBuilder**.
+3. In the Project pane on the left, click **VBAProject (Book1)** (the blank workbook; the number may differ). The import goes into whichever project is selected, so do not leave another one, such as PERSONAL.XLSB, selected. If you cannot see the Project pane, press **Ctrl+R**.
+4. Choose **File > Import File...**
+5. Browse to the project folder, open the `build` folder, and select `modBuilder.bas` (full path: `build\modBuilder.bas`). Click **Open**.
+6. In the Project pane, open **Modules** under that project and double-click **modBuilder**.
 
 ## Step 3: run it
 
@@ -44,7 +45,7 @@ A message box appears when the build ends:
 | --- | --- |
 | `Built ...\dist\PHRosterPlanner.xlsm` and `Self-test: PASS: 9 scenarios` | The workbook is ready to use. |
 | `The self-test did not pass:` followed by `FAIL` lines | The workbook was saved, but a rule does not behave as designed. Send the lines to the developer. |
-| `The build stopped while ...` followed by an error | The build did not finish. See the table below. |
+| `The build stopped while ...` followed by an error | The build did not finish and the half-built workbook was closed. See the table below. |
 
 The finished workbook is at `dist\PHRosterPlanner.xlsm` inside the project folder, and is also left open in Excel. Close the blank workbook you started from **without saving it**; it only held the builder.
 

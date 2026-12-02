@@ -85,9 +85,9 @@ Public Sub BuildPlanner()
 
     stage = "running the self-test (if a compile error appears, note the highlighted line)"
     Application.ScreenUpdating = True
+    Application.DisplayAlerts = True
     result = CStr(Application.Run("'" & wb.Name & "'!modSelfTest.SelfTestSilent"))
 
-    Application.DisplayAlerts = True
     If Left$(result, 4) = "PASS" Then
         MsgBox "Built " & outPath & vbLf & vbLf & "Self-test: " & result, vbInformation, APP_TITLE
     Else
@@ -98,9 +98,22 @@ Public Sub BuildPlanner()
 Fail:
     errNum = Err.Number
     errText = Err.Description
+    CloseIfUnsaved wb
     Application.ScreenUpdating = True
     Application.DisplayAlerts = True
     MsgBox "The build stopped while " & stage & "." & vbLf & vbLf & "Error " & CStr(errNum) & ": " & errText, vbCritical, APP_TITLE
+End Sub
+
+' After a failed build, closes the half-built workbook if it was never saved.
+' A workbook that was saved (the build got as far as the self-test) is left open.
+Private Sub CloseIfUnsaved(ByVal wb As Workbook)
+    On Error Resume Next
+    If Not wb Is Nothing Then
+        If Len(wb.Path) = 0 Then
+            wb.Close False
+        End If
+    End If
+    On Error GoTo 0
 End Sub
 
 ' ------------------------------------------------------------------ folders and files
@@ -176,7 +189,7 @@ Private Function ReadTextFile(ByVal filePath As String) As String
 
     ReadTextFile = ""
     fileNo = FreeFile
-    Open filePath For Binary Access Read As #fileNo
+    Open filePath For Binary Access Read Shared As #fileNo
     byteCount = LOF(fileNo)
     If byteCount > 0 Then
         ReDim fileBytes(0 To byteCount - 1)
@@ -184,6 +197,12 @@ Private Function ReadTextFile(ByVal filePath As String) As String
         ReadTextFile = StrConv(fileBytes, vbUnicode)
     End If
     Close #fileNo
+    ' drop a UTF-8 byte order mark, which some editors add when a file is re-saved
+    If Len(ReadTextFile) >= 3 Then
+        If Left$(ReadTextFile, 3) = Chr$(239) & Chr$(187) & Chr$(191) Then
+            ReadTextFile = Mid$(ReadTextFile, 4)
+        End If
+    End If
 End Function
 
 ' Reads a CSV file into csvRows(1 To rowCount, 1 To MAX_COLS). Blank lines are skipped.
