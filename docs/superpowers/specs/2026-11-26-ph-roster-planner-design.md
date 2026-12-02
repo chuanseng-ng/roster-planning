@@ -362,3 +362,8 @@ Added afterwards
 - A note on cell A1 of every sheet says what the sheet is for. The macros clear notes only from
   row 2 down, so these notes stay.
 - CI workflow, and README pictures drawn from the fixtures.
+- `build/build.cmd` runs `build.ps1` from Command Prompt or by double-click.
+- `build/modBuilder.bas` builds the same workbook from inside Excel, for PCs where PowerShell
+  cannot be used; `docs/build-in-excel.md` is the guide. It is a build tool only and is not
+  imported into the finished workbook. `python/tests/test_builder.py` compares it with
+  `build.ps1` so the two build paths stay the same. Not yet run on a real PC.
