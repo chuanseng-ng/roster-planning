@@ -464,3 +464,64 @@ slot; standby is allowed. Within a run, for a person:
   column layout.
 - Review and approvals gain the new rule numbers (2 second special coag, 8, 9, 10) as rules a
   candidate "would break".
+
+## 15. Proposed later phase: normal roster planning (not agreed, not scheduled)
+
+Recorded 2026-12-02 from a question by the user. This is an assessment, not a requirement.
+Nothing here is implemented and nothing in sections 1 to 14 depends on it. It needs its own
+requirements and design before any work starts, and should follow the second round (section 14).
+
+### 15.1 The idea
+
+Reuse the workbook for ordinary (non-holiday) rostering. Public holidays are planned first, as
+today. A second pass then plans the normal dates and takes the public-holiday roster as fixed:
+holiday dates are never changed by the normal pass.
+
+### 15.2 Why it is feasible
+
+- The engine takes a list of dates and fills slots on each date under the rules. The Holidays
+  sheet is only the source of that list. A normal roster is the same engine run over every date
+  in a period.
+- Locked cells already exist. Approved exceptions are cells the search fills around without
+  changing, and the rest-after-night rule looks forward to them. Holiday dates would be locked
+  the same way, loaded from the finished holiday roster.
+
+### 15.3 What would have to change
+
+| Area | Holiday planning | Normal planning needs |
+| --- | --- | --- |
+| Dates | Entered by hand on Holidays | Every date in a chosen period, with holiday dates locked |
+| Holiday-only rules | Rule 4 (last-year exemption), rule 8 (yearly cap) | Switched off for normal dates without unlocking holiday dates |
+| Fairness | Active slots / eligible holiday dates | A separate count, so holiday duty neither distorts normal workload nor is ignored by accident |
+| Staffing per date | Fixed counts from Settings | Likely different on weekdays and weekends |
+| Output | One row per holiday date | Hundreds of dates; probably one sheet per month |
+
+### 15.4 Risks
+
+- Missing rules. Normal rostering usually needs limits the planner does not have: maximum working
+  days in a row, days off per week, weekend rotation, minimum rest between shifts, part-time
+  hours. Without them the result would satisfy the holiday rules but not be usable as a real
+  roster.
+- No look-ahead. The search solves one date at a time. That suits holidays, which are mostly
+  isolated dates. On consecutive days it can use up people early in a week and leave GAPs later;
+  it would need to become week-aware.
+- Size. This is a second product on the same engine, not an extension of round 2. The source
+  spec put normal rostering out of scope.
+
+### 15.5 What round 2 already contributes
+
+The night patterns (14.4), the weekday and holiday opt-outs (14.5) and the per-person Staff
+columns (14.1) are the parts a normal planner would build on.
+
+### 15.6 Suggested first step, if this goes ahead
+
+A small version: one month, the existing rules plus two or three new ones, holiday dates locked.
+
+### 15.7 Questions to answer before designing it
+
+1. Staffing: how many people per shift on an ordinary weekday and on a weekend?
+2. Working pattern: how many shifts per person per week or month; are there part-timers?
+3. Rules: which limits matter most (days in a row, weekends off, rest between shifts)?
+4. Period: planned a month at a time, or the whole year?
+5. Holiday duty: should working a public holiday earn a lighter normal load, or be counted
+   separately?
