@@ -1,3 +1,4 @@
 src/vba/*.bas text eol=crlf
 build/*.ps1 text eol=crlf
+build/*.cmd text eol=crlf
 *.csv text eol=lf

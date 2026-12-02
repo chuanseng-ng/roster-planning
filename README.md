@@ -95,6 +95,14 @@ Open PowerShell in the repository folder and run:
 powershell -ExecutionPolicy Bypass -File build\build.ps1
 ```
 
+Or, from Command Prompt in the repository folder:
+
+```bash
+build\build.cmd
+```
+
+You can also double-click `build\build.cmd` in File Explorer; the window then stays open until you press a key. `build.cmd` runs the same PowerShell script, so the result is the same, and it prints the exit code on its last line.
+
 The script opens Excel in the background (the Excel window appears while the self-test runs), builds the workbook, saves it as `dist\PHRosterPlanner.xlsm` and runs the built-in self-test. Loading the hidden Test sheet can take a minute. A successful build ends with:
 
 ```
@@ -170,6 +178,7 @@ CI cannot build the workbook or run the VBA self-test, because that needs deskto
 | --- | --- |
 | `src/vba/` | The eleven VBA modules, as text, imported into the workbook by the build |
 | `build/build.ps1` | Builds `dist\PHRosterPlanner.xlsm` on Windows and runs the self-test |
+| `build/build.cmd` | Runs `build.ps1` from Command Prompt or by double-click |
 | `python/roster/` | Python reference engine: model, validation, rules, fairness, search, review, operations, fixture generator |
 | `python/tests/` | pytest suite, including the Python/VBA parity tests |
 | `fixtures/` | Nine scenarios (inputs and expected results) and `testsheet.csv` for the hidden Test sheet; `normal_year` is the sample data shipped in the workbook |
