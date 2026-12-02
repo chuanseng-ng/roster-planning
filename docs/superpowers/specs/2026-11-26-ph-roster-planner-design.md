@@ -36,7 +36,7 @@ Hidden: Test (self-test scenarios and expectations), Approvals (applied exceptio
 
 | Sheet | Columns |
 | --- | --- |
-| Staff | Name, Title, Senior (Y/N), Role (comma-separated list), Cannot do (comma-separated: Day, Evening, Night) |
+| Staff | Name, Senior (Y/N), Role (comma-separated list), Cannot do (comma-separated: Day, Evening, Night) |
 | Holidays | Holiday name, Date, Added (Y on rows created by the expand button) |
 | LastYear | Holiday name, Date, Staff name, Slot |
 | Leave | Staff name, From date, To date, Shift (All / Day / Evening / Night) |
@@ -367,6 +367,7 @@ Added afterwards
   cannot be used; `docs/build-in-excel.md` is the guide. It is a build tool only and is not
   imported into the finished workbook. `python/tests/test_builder.py` compares it with
   `build.ps1` so the two build paths stay the same. Not yet run on a real PC.
+- The Title column was removed from the Staff sheet in the second round (see section 14.1).
 
 ## 14. Second round of requirements (agreed 2026-12-02)
 

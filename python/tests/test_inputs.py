@@ -12,7 +12,7 @@ def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None):
     for k in ["Rule 1", "Rule 2", "Rule 4", "Rule 5", "Rule 6", "Rule 7"]:
         settings.append([k, r[k]])
     if staff is None:
-        staff = [["Ann", "Dr", "Y", "Haem", "Night"], ["Bob", "Dr", "N", "", ""]]
+        staff = [["Ann", "Y", "Haem", "Night"], ["Bob", "N", "", ""]]
     if holidays is None:
         holidays = [["New Year's Day", "2027-01-01", "N"], ["Good Friday", "2027-03-26", "N"],
                     ["Good Friday", "2027-03-27", "N"]]
@@ -44,8 +44,8 @@ def test_rule5_and_rule6_off_clear_masks():
     assert inp.cannot == [4, 0]
 
 def test_role_list_detects_special_coag():
-    staff = [["A", "", "N", "Haem, special coag ", ""], ["B", "", "N", "Haem, special  coag", ""],
-             ["C", "", "N", "Special Coagulation", ""]]
+    staff = [["A", "N", "Haem, special coag ", ""], ["B", "N", "Haem, special  coag", ""],
+             ["C", "N", "Special Coagulation", ""]]
     inp = build_inputs(tables(staff=staff))
     assert inp.coag == [True, False, False]
 
@@ -61,7 +61,7 @@ def test_dates_sorted_and_names_follow():
 
 def test_read_scenario_roundtrip(tmp_path):
     raw = tables(lastyear=LY, leave=LV)
-    write_rows(str(tmp_path / "staff.csv"), ["Name", "Title", "Senior", "Role", "Cannot do"], raw.staff)
+    write_rows(str(tmp_path / "staff.csv"), ["Name", "Senior", "Role", "Cannot do"], raw.staff)
     write_rows(str(tmp_path / "holidays.csv"), ["Holiday name", "Date", "Added"], raw.holidays)
     write_rows(str(tmp_path / "lastyear.csv"), ["Holiday name", "Date", "Staff name", "Slot"], raw.lastyear)
     write_rows(str(tmp_path / "leave.csv"), ["Staff name", "From date", "To date", "Shift"], raw.leave)

@@ -51,7 +51,7 @@ flowchart LR
 
 | Sheet | Kind | What it holds |
 | --- | --- | --- |
-| Staff | Input | Name, Title, Senior (Y/N), Role (comma-separated; `Special Coag` marks special coag staff), Cannot do (Day, Evening, Night) |
+| Staff | Input | Name, Senior (Y/N), Role (comma-separated; `Special Coag` marks special coag staff), Cannot do (Day, Evening, Night) |
 | Holidays | Input | Holiday name, Date, Added (Y on rows the long-weekend button created) |
 | LastYear | Input | Who was rostered on each holiday last year |
 | Leave | Input | Staff name, From date, To date, Shift (All, Day, Evening, Night) |

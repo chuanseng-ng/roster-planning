@@ -190,7 +190,7 @@ try {
 
     # ------------------------------------------------------------ step 4
     Write-Header $sheetObjs['Settings']  @('Key', 'Value')
-    Write-Header $sheetObjs['Staff']     @('Name', 'Title', 'Senior', 'Role', 'Cannot do')
+    Write-Header $sheetObjs['Staff']     @('Name', 'Senior', 'Role', 'Cannot do')
     Write-Header $sheetObjs['Holidays']  @('Holiday name', 'Date', 'Added')
     Write-Header $sheetObjs['LastYear']  @('Holiday name', 'Date', 'Staff name', 'Slot')
     Write-Header $sheetObjs['Leave']     @('Staff name', 'From date', 'To date', 'Shift')
@@ -215,7 +215,7 @@ try {
     Write-Block $ws 2 1 $setData $nSet 2
 
     # ------------------------------------------------------------ step 5
-    Load-Table $sheetObjs['Staff']    (Join-Path $fixDir 'staff.csv')    5 @()
+    Load-Table $sheetObjs['Staff']    (Join-Path $fixDir 'staff.csv')    4 @()
     Load-Table $sheetObjs['Holidays'] (Join-Path $fixDir 'holidays.csv') 3 @(2)
     Load-Table $sheetObjs['LastYear'] (Join-Path $fixDir 'lastyear.csv') 4 @(2)
     Load-Table $sheetObjs['Leave']    (Join-Path $fixDir 'leave.csv')    4 @(2, 3)
