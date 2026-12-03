@@ -13,11 +13,11 @@ NODE_CAP = 200000
 RULE_TEXT = {GAP: "No eligible staff", GAP_SENIOR: "No senior", GAP_COAG: "No special coag"}
 CUT_SHORT_TEXT = "Search cut short"
 GAP_TEXT = "GAP"
-SWITCHABLE_RULES = [1, 2, 4, 5, 6, 7, 8]
+SWITCHABLE_RULES = [1, 2, 4, 5, 6, 7, 8, 9, 10]
 SETTINGS_KEYS = ["Year", "Count Day", "Count Evening", "Count Night",
                  "Count Standby D/E", "Count Standby N",
                  "Rule 1", "Rule 2", "Rule 4", "Rule 5", "Rule 6", "Rule 7",
-                 "Rule 8", "Max active dates"]
+                 "Rule 8", "Max active dates", "Rule 9", "Rule 10"]
 
 @dataclass
 class Slot:
@@ -46,6 +46,10 @@ def to_serial(text):
 def from_serial(n):
     return datetime.date.fromordinal(n + 693594).isoformat()
 
+def weekday_of(serial):
+    """Excel serial -> 0 = Monday ... 6 = Sunday (valid from 1900-03-01 on)."""
+    return (serial + 5) % 7
+
 def norm(text):
     return text.strip(' ').upper()
 
@@ -53,7 +57,7 @@ def norm(text):
 class Settings:
     year: int
     counts: list            # 5 ints
-    rules: dict             # {1: bool, 2: bool, 4: bool, 5: bool, 6: bool, 7: bool, 8: bool}
+    rules: dict             # {1, 2, 4, 5, 6, 7, 8, 9, 10: bool}
     max_active: int         # yearly cap on active dates per person (rule 8)
 
 @dataclass
@@ -68,6 +72,10 @@ class Inputs:
     holiday: list           # holiday name per date, as entered
     exempt: list            # exempt[s][d] bool (already False when rule 4 is off)
     leave: list             # leave[s][d] mask (already 0 when rule 5 is off)
+    two_nights: list        # bool per staff (False when rule 7 is off)
+    alt_nights: list        # bool per staff (False when rule 7 is off)
+    no_weekday: list        # mask per staff, bit 0 = Monday ... bit 6 = Sunday (0 when rule 9 is off)
+    no_holiday: list        # no_holiday[s][d] bool (all False when rule 10 is off)
 
 @dataclass
 class YearResult:

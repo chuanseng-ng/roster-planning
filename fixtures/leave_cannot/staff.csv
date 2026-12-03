@@ -1,13 +1,13 @@
-Name,Senior,Role,Cannot do
-Tan Wei,Y,General,
-Lim Hui,Y,General,
-Ng Mei,Y,General,Night
-Lee Jun,N,Special Coag,
-Chan Yi,N,Special Coag,
-Wong Kai,N,Special Coag,"Day,Evening"
-Goh Lin,N,General,
-Ong Bo,N,General,Evening
-Koh Ann,N,General,
-Teo Ray,N,General,"Day,Night"
-Yeo Sam,N,General,
-Chua Eve,N,General,
+Name,Senior,Role,Cannot do,Two nights then two off,Night-off-night-off,Not on weekdays,Not on holidays
+Tan Wei,Y,General,,,,,
+Lim Hui,Y,General,,,,,
+Ng Mei,Y,General,Night,,,,
+Lee Jun,N,Special Coag,,,,,
+Chan Yi,N,Special Coag,,,,,
+Wong Kai,N,Special Coag,"Day,Evening",,,,
+Goh Lin,N,General,,,,,
+Ong Bo,N,General,Evening,,,,
+Koh Ann,N,General,,,,,
+Teo Ray,N,General,"Day,Night",,,,
+Yeo Sam,N,General,,,,,
+Chua Eve,N,General,,,,,

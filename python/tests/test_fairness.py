@@ -56,3 +56,28 @@ def test_name_tiebreak_uses_normalised_name():
 def test_full_tie_keeps_sheet_order():
     inp = make_inputs([("Ann", ""), ("ANN", "")], ["2027-01-01"])
     assert candidate_order(inp, [0, 0], [0, 0], [2, 2]) == [0, 1]
+
+
+def test_eligible_dates_excludes_weekday_and_holiday_opt_outs():
+    # 2027-02-05 Fri, 02-06 Sat, 02-07 Sun, 02-08 Mon
+    dates = ["2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08"]
+    inp = make_inputs([("Ann", ""), ("Bob", ""), ("Cy", ""), ("Dee", "")], dates,
+                      no_weekday=[("Ann", (1 << 5) | (1 << 6))],
+                      no_holiday=[("Bob", 0), ("Bob", 3), ("Dee", 3)],
+                      exempt=[("Dee", 3)])
+    # Ann loses Sat and Sun, Bob loses dates 0 and 3, Cy none, Dee: date 3 counted once.
+    assert eligible_dates(inp) == [2, 2, 4, 3]
+
+
+def test_eligible_dates_opt_outs_overlap_other_exclusions_once():
+    dates = ["2027-02-05", "2027-02-06"]
+    inp = make_inputs([("Ann", "")], dates, no_weekday=[("Ann", 1 << 4)], no_holiday=[("Ann", 0)],
+                      exempt=[("Ann", 0)], leave=[("Ann", 1, M_ALL)])
+    assert eligible_dates(inp) == [0]
+
+
+def test_eligible_dates_opt_outs_off_with_their_rules():
+    dates = ["2027-02-05", "2027-02-06"]
+    inp = make_inputs([("Ann", "")], dates, no_weekday=[("Ann", 1 << 4)], no_holiday=[("Ann", 1)],
+                      rules_off=(9, 10))
+    assert eligible_dates(inp) == [2]

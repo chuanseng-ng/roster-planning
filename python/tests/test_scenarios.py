@@ -2,10 +2,11 @@ import csv
 import os
 
 from roster import gen_fixtures
-from roster.model import GAP, GAP_SENIOR, GAP_COAG, EMPTY_CELL, NIGHT, SBY_N, from_serial, to_serial
+from roster.model import GAP, GAP_SENIOR, GAP_COAG, EMPTY_CELL, NIGHT, from_serial, to_serial, weekday_of
 from roster.engine import new_result, solve_year
 from roster.inputs import build_inputs
 from roster.review import build_review, check_rules, build_summary
+from roster.rules import blocking_rules
 
 FIXTURES = gen_fixtures.FIXTURES
 EXPECTED_FILES = ["expected_roster.csv", "expected_review.csv", "expected_summary.csv"]
@@ -88,10 +89,69 @@ def grid_with_rule_off(name, rule):
     return inp, res
 
 
+def solve_changed(name, change):
+    """Solve the scenario inputs again after change(inp) edited them in memory."""
+    raw = gen_fixtures.read_scenario(os.path.join(FIXTURES, name))
+    inp = build_inputs(raw)
+    change(inp)
+    res = new_result(inp)
+    solve_year(inp, res, 0)
+    return inp, res
+
+
+def solve_with_setting(name, key, value):
+    """Solve the scenario with one Settings value replaced, read through the normal input
+    building (so a switched-off rule clears its data exactly as the workbook does)."""
+    raw = gen_fixtures.read_scenario(os.path.join(FIXTURES, name))
+    for row in raw.settings:
+        if row[0] == key:
+            row[1] = value
+    inp = build_inputs(raw)
+    res = new_result(inp)
+    solve_year(inp, res, 0)
+    return inp, res
+
+
+def is_active_on(inp, res, s, d):
+    for k in range(len(inp.slots)):
+        if inp.slots[k].active and res.grid[d][k] == s:
+            return True
+    return False
+
+
+def night_dates(inp, res, s):
+    out = []
+    for d in range(len(inp.dates)):
+        for k in range(len(inp.slots)):
+            if inp.slots[k].kind == NIGHT and res.grid[d][k] == s:
+                out.append(d)
+                break
+    return out
+
+
+def consecutive_run(inp):
+    for d in range(1, len(inp.dates)):
+        assert inp.dates[d] == inp.dates[d - 1] + 1
+
+
 def test_every_scenario_has_the_cap_settings():
     for name in gen_fixtures.scenario_names():
         inp, res, approvals = solved(name)
         assert inp.settings.rules[8] and inp.settings.max_active == 3, name
+        assert 9 in inp.settings.rules and 10 in inp.settings.rules, name
+
+
+def test_every_scenario_has_the_eight_staff_columns_and_rule_9_10_keys():
+    for name in gen_fixtures.scenario_names():
+        raw = gen_fixtures.read_scenario(os.path.join(FIXTURES, name))
+        rows = read_csv(os.path.join(FIXTURES, name, "staff.csv"))
+        assert rows[0] == ["Name", "Senior", "Role", "Cannot do", "Two nights then two off",
+                           "Night-off-night-off", "Not on weekdays", "Not on holidays"], name
+        for row in rows[1:]:
+            assert len(row) == 8, name
+        keys = [r[0] for r in read_csv(os.path.join(FIXTURES, name, "settings.csv"))[1:]]
+        assert keys[-2:] == ["Rule 9", "Rule 10"], name
+        assert len(keys) == 16, name
 
 
 def test_normal_year():
@@ -104,6 +164,15 @@ def test_normal_year():
     assert build_review(inp, res) == []
     assert check_rules(inp, res, approvals) == []
     assert spread_ten_thousandths(inp, res) <= 5000
+    # the sample shows the new options
+    assert sum(1 for s in range(30) if inp.two_nights[s]) == 2
+    assert sum(1 for s in range(30) if inp.alt_nights[s]) == 1
+    assert sum(1 for s in range(30) if inp.no_weekday[s] != 0) == 2
+    assert sum(1 for s in range(30) if any(inp.no_holiday[s])) == 2
+    for s in range(30):
+        for d in range(len(inp.dates)):
+            if (inp.no_weekday[s] >> weekday_of(inp.dates[d])) & 1 or inp.no_holiday[s][d]:
+                assert not is_active_on(inp, res, s, d)
 
 
 def test_senior_exempt():
@@ -231,28 +300,137 @@ def test_cny():
     assert len(inp.dates) == 2 and inp.dates[1] == inp.dates[0] + 1
     assert inp.settings.rules[7]
     assert check_rules(inp, res, approvals) == []
+    holders = []
     for k in range(len(inp.slots)):
         if inp.slots[k].kind == NIGHT:
-            s = res.grid[0][k]
-            for j in range(len(inp.slots)):
-                if inp.slots[j].kind not in (NIGHT, SBY_N):
-                    assert res.grid[1][j] != s
-    assert grid_without_rule7("cny") != res.grid
+            holders.append(res.grid[0][k])
+    assert len(holders) == 2
+    for s in holders:
+        assert not is_active_on(inp, res, s, 1)
+    # Lim Hui and Ong Bo can only do nights; with rule 7 off they would work a second night.
+    inp2, res2 = grid_with_rule_off("cny", 7)
+    assert res2.grid != res.grid
+    assert [inp.staff[s] for s in holders] == ["Lim Hui", "Ong Bo"]
+    lim = holders[0]
+    assert is_active_on(inp2, res2, lim, 1) and not is_active_on(inp, res, lim, 1)
+    assert inp.settings.rules[7] and not inp2.settings.rules[7]
 
 
 def test_rest_after_night():
     inp, res, approvals = solved("rest_after_night")
     assert len(inp.dates) == 3
     assert inp.dates[1] == inp.dates[0] + 1 and inp.dates[2] == inp.dates[1] + 1
+    assert not has_gap(res)
     assert check_rules(inp, res, approvals) == []
     for d in range(2):
         for k in range(len(inp.slots)):
             if inp.slots[k].kind == NIGHT:
-                s = res.grid[d][k]
-                for j in range(len(inp.slots)):
-                    if inp.slots[j].kind not in (NIGHT, SBY_N):
-                        assert res.grid[d + 1][j] != s
+                assert not is_active_on(inp, res, res.grid[d][k], d + 1)
+    for s in range(len(inp.staff)):
+        assert len(night_dates(inp, res, s)) <= 1       # one night block per run, no options set
     assert grid_without_rule7("rest_after_night") != res.grid
+    # with rule 7 off Lim Hui (night on the first date) takes a second night on the third date:
+    # the "one night block per run" part of the rule is what the scenario shows
+    inp2, res2 = grid_with_rule_off("rest_after_night", 7)
+    lim = staff_index(inp2, "Lim Hui")
+    assert night_dates(inp2, res2, lim) == [0, 2]
+    assert night_dates(inp, res, lim) == [0]
+
+
+def test_two_nights():
+    inp, res, approvals = solved("two_nights")
+    ann = staff_index(inp, "Ann")
+    assert len(inp.dates) >= 4
+    consecutive_run(inp)
+    assert inp.two_nights[ann] and not any(inp.two_nights[s] for s in range(len(inp.staff)) if s != ann)
+    assert not has_gap(res)
+    assert check_rules(inp, res, approvals) == []
+    assert night_dates(inp, res, ann) == [0, 1]
+    assert not is_active_on(inp, res, ann, 2) and not is_active_on(inp, res, ann, 3)
+    assert not is_active_on(inp, res, ann, 4)
+    # Without the option the second night is refused: the roster changes (a GAP appears on day 1,
+    # when the others are on night leave).
+    def drop(i):
+        i.two_nights[ann] = False
+    inp2, res2 = solve_changed("two_nights", drop)
+    assert res2.grid != res.grid
+    assert has_gap(res2)
+    inp3, res3 = solve_with_setting("two_nights", "Rule 7", "N")
+    assert not any(inp3.two_nights)                             # the option is cleared with rule 7
+    assert night_dates(inp3, res3, ann)[:2] == [0, 1]
+
+
+def test_alt_nights():
+    inp, res, approvals = solved("alt_nights")
+    ann = staff_index(inp, "Ann")
+    assert len(inp.dates) >= 3
+    consecutive_run(inp)
+    assert inp.alt_nights[ann] and not any(inp.alt_nights[s] for s in range(len(inp.staff)) if s != ann)
+    assert not has_gap(res)
+    assert check_rules(inp, res, approvals) == []
+    assert night_dates(inp, res, ann) == [0, 2]
+    assert not is_active_on(inp, res, ann, 1)
+    bob = staff_index(inp, "Bob")
+    cy = staff_index(inp, "Cy")
+    # Without the option a person gets one night in the run: Bob has exactly one, and a second
+    # night would be refused by rule 7 for him but not for Ann.
+    for s in range(len(inp.staff)):
+        if s != ann:
+            assert len(night_dates(inp, res, s)) <= 1
+    night_k = slot_index(inp, "Night")
+    assert blocking_rules(inp, res.grid, bob, 3, night_k) == [7]
+    assert blocking_rules(inp, res.grid, cy, 2, night_k) == [5]    # Cy is on night leave that day
+    def drop(i):
+        i.alt_nights[ann] = False
+    inp2, res2 = solve_changed("alt_nights", drop)
+    assert res2.grid != res.grid
+    assert has_gap(res2)
+
+
+def test_weekday_optout():
+    import datetime
+    inp, res, approvals = solved("weekday_optout")
+    ann = staff_index(inp, "Ann")
+    assert check_rules(inp, res, approvals) == []
+    assert not has_gap(res)
+    mask = inp.no_weekday[ann]
+    assert mask == (1 << 0) | (1 << 4)                      # Monday and Friday
+    on_optout_day = 0
+    for d in range(len(inp.dates)):
+        wd = datetime.date.fromisoformat(from_serial(inp.dates[d])).weekday()
+        assert weekday_of(inp.dates[d]) == wd
+        if (mask >> wd) & 1:
+            on_optout_day += 1
+            assert not is_active_on(inp, res, ann, d)
+    assert on_optout_day == 2
+    assert res.eligible[ann] == 1 and res.eligible[staff_index(inp, "Bob")] == 3
+    assert is_active_on(inp, res, ann, 0)                   # Saturday: she is a normal choice
+    inp2, res2 = solve_with_setting("weekday_optout", "Rule 9", "N")
+    assert res2.grid != res.grid
+    assert is_active_on(inp2, res2, ann, 1) or is_active_on(inp2, res2, ann, 2)
+    assert res2.eligible[ann] == 3
+
+
+def test_holiday_optout():
+    inp, res, approvals = solved("holiday_optout")
+    ann = staff_index(inp, "Ann")
+    assert check_rules(inp, res, approvals) == []
+    assert not has_gap(res)
+    assert inp.holiday[0] == inp.holiday[1] == "Chinese New Year"
+    assert inp.no_holiday[ann] == [True, True, False]
+    for d in (0, 1):
+        assert not is_active_on(inp, res, ann, d)
+    standby = 0
+    for d in (0, 1):
+        for k in range(len(inp.slots)):
+            if not inp.slots[k].active and res.grid[d][k] == ann:
+                standby += 1
+    assert standby == 2                                      # standby is allowed on opted-out dates
+    assert res.eligible[ann] == 1 and res.eligible[staff_index(inp, "Bob")] == 3
+    inp2, res2 = solve_with_setting("holiday_optout", "Rule 10", "N")
+    assert res2.grid != res.grid
+    assert is_active_on(inp2, res2, ann, 0)
+    assert res2.eligible[ann] == 3
 
 
 def test_custom_counts():
@@ -288,7 +466,7 @@ def test_no_scenario_is_cut_short():
 def test_expected_files_are_current(tmp_path):
     gen_fixtures.generate(str(tmp_path))
     names = gen_fixtures.scenario_names()
-    assert len(names) == 11
+    assert len(names) == 15
     for name in names:
         for fn in EXPECTED_FILES:
             with open(os.path.join(FIXTURES, name, fn), "rb") as f:

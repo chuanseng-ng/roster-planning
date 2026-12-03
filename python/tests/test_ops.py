@@ -235,3 +235,33 @@ def test_approval_merges_rule_8_into_a_later_approval():
     assert [(a.d, a.k, a.s, a.rules) for a in approvals] == [(1, 0, 0, [8]), (0, 0, 0, [8])]
     assert names(inp, res, 1) == ["P0", "P3", "P4"]
     assert check_rules(inp, res, approvals) == []
+
+
+def test_approval_broken_rules_lists_rules_9_and_10_ascending():
+    # 2027-02-05 is a Friday. X opted out of Fridays and of the holiday on date 0; cap 1 reached.
+    inp = make_inputs([("X", ""), ("Y", "")], ["2027-02-05"], counts=(1, 1, 0, 0, 0),
+                      rules_off=(1, 2), no_weekday=[("X", 1 << 4)], no_holiday=[("X", 0)])
+    res = new_result(inp)
+    res.grid[0] = [1, GAP]
+    assert approval_broken_rules(inp, res, 0, 1, 0) == [9, 10]
+    approvals = []
+    ok, msg = apply_approval(inp, res, approvals, 0, 1, 0)
+    assert ok and msg == ""
+    assert approvals[0].rules == [9, 10]
+
+
+def test_later_approval_note_names_two_digit_rule_numbers():
+    # Y approved on date 1 in Day; later a rule 10 break appears for it through the grid state:
+    # the note text must print "10" in full.
+    inp = make_inputs([("X", ""), ("Y", "")], ["2027-02-05", "2027-02-06"], counts=(1, 0, 0, 0, 0),
+                      rules_off=(1, 2), no_holiday=[("Y", 1)])
+    res = new_result(inp)
+    res.grid[0] = [GAP]
+    res.grid[1] = [1]
+    res.approved[1][0] = True
+    from roster.review import Approval
+    approvals = [Approval(1, 0, 1, [])]
+    ok, msg = apply_approval(inp, res, approvals, 0, 0, 0)
+    assert ok
+    assert msg == "approval for Y on 2027-02-06 now also breaks rule 10"
+    assert approvals[0].rules == [10]

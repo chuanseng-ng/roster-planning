@@ -6,6 +6,8 @@ COUNT_KEYS = ["Count Day", "Count Evening", "Count Night",
               "Count Standby D/E", "Count Standby N"]
 CANNOT_WORDS = ["DAY", "EVENING", "NIGHT"]
 SHIFT_WORDS = ["ALL", "DAY", "EVENING", "NIGHT"]
+WEEKDAY_WORDS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN",
+                 "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
 
 def is_valid_year(text):
     """Exactly 4 digits (after trimming spaces), value 1900 to 9999."""
@@ -91,6 +93,12 @@ def validate(raw):
             if norm(value) != "Y" and norm(value) != "N":
                 msgs.append("Settings: " + key + " must be Y or N")
 
+    # Holiday names on the Holidays table (used by the Staff check below)
+    holiday_names = []
+    for row in raw.holidays:
+        if row[0].strip(' ') != "":
+            holiday_names.append(norm(row[0]))
+
     # Staff
     staff_names = []
     seen = []
@@ -116,9 +124,21 @@ def validate(raw):
             word = piece.strip(' ')
             if word != "" and not list_has(CANNOT_WORDS, norm(word)):
                 msgs.append("Staff row " + str(r) + ": unknown Cannot do value " + word)
+        if norm(row[4]) != "Y" and norm(row[4]) != "N" and norm(row[4]) != "":
+            msgs.append("Staff row " + str(r) + ": Two nights then two off must be Y, N or blank")
+        if norm(row[5]) != "Y" and norm(row[5]) != "N" and norm(row[5]) != "":
+            msgs.append("Staff row " + str(r) + ": Night-off-night-off must be Y, N or blank")
+        for piece in row[6].split(","):
+            word = piece.strip(' ')
+            if word != "" and not list_has(WEEKDAY_WORDS, norm(word)):
+                msgs.append("Staff row " + str(r) + ": unknown weekday " + word)
+        for piece in row[7].split(","):
+            word = piece.strip(' ')
+            if word != "" and not list_has(holiday_names, norm(word)):
+                msgs.append("Staff row " + str(r) + ": holiday " + word
+                            + " in Not on holidays is not on the Holidays sheet")
 
     # Holidays
-    holiday_names = []
     seen_dates = []
     r = 0
     for row in raw.holidays:
@@ -127,7 +147,6 @@ def validate(raw):
         if name == "":
             msgs.append("Holidays row " + str(r) + ": holiday name is blank")
         else:
-            holiday_names.append(norm(name))
             if not is_plain_ascii(name):
                 msgs.append("Holidays row " + str(r) + ": holiday name must use plain ASCII characters")
         date_text = row[1].strip(' ')

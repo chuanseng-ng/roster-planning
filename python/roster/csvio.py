@@ -2,7 +2,8 @@ from dataclasses import dataclass
 import csv
 import os
 
-STAFF_HEADER = ["Name", "Senior", "Role", "Cannot do"]
+STAFF_HEADER = ["Name", "Senior", "Role", "Cannot do", "Two nights then two off",
+                "Night-off-night-off", "Not on weekdays", "Not on holidays"]
 HOLIDAYS_HEADER = ["Holiday name", "Date", "Added"]
 LASTYEAR_HEADER = ["Holiday name", "Date", "Staff name", "Slot"]
 LEAVE_HEADER = ["Staff name", "From date", "To date", "Shift"]
@@ -10,7 +11,7 @@ SETTINGS_HEADER = ["Key", "Value"]
 
 @dataclass
 class RawTables:
-    staff: list      # rows of [Name, Senior, Role, Cannot do]
+    staff: list      # rows of the 8 STAFF_HEADER columns
     holidays: list   # rows of [Holiday name, Date, Added]
     lastyear: list   # rows of [Holiday name, Date, Staff name, Slot]
     leave: list      # rows of [Staff name, From date, To date, Shift]
@@ -45,7 +46,7 @@ def read_table(path, width, required):
 
 def read_scenario(folder):
     return RawTables(
-        read_table(os.path.join(folder, "staff.csv"), 4, True),
+        read_table(os.path.join(folder, "staff.csv"), 8, True),
         read_table(os.path.join(folder, "holidays.csv"), 3, True),
         read_table(os.path.join(folder, "lastyear.csv"), 4, False),
         read_table(os.path.join(folder, "leave.csv"), 4, False),

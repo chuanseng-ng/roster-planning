@@ -1,8 +1,8 @@
-from roster.model import NIGHT, SBY_N, M_ALL
+from roster.model import NIGHT, M_ALL, weekday_of
 
 
 def blocking_rules(inp, grid, s, d, k):
-    """Rules among 2,3,4,5,6,7,8 that stop staff s taking slot k on date index d, ascending.
+    """Rules among 2 to 10 (not 1) that stop staff s taking slot k on date index d, ascending.
     The cell (d, k) itself is ignored. Backward only: later dates are never looked at."""
     out = []
     slot = inp.slots[k]
@@ -28,19 +28,69 @@ def blocking_rules(inp, grid, s, d, k):
     # Rule 6: cannot-do flags.
     if (inp.cannot[s] & slot.mask) != 0:
         out.append(6)
-    # Rule 7: no day/evening work straight after a night.
-    if inp.settings.rules[7] and d > 0:
-        if inp.dates[d - 1] == inp.dates[d] - 1:
-            if slot.kind != NIGHT and slot.kind != SBY_N:
-                for j in range(len(inp.slots)):
-                    if inp.slots[j].kind == NIGHT and grid[d - 1][j] == s:
-                        out.append(7)
-                        break
+    # Rule 7: rest after night.
+    if inp.settings.rules[7]:
+        if rest_blocked(inp, grid, s, d, k):
+            out.append(7)
     # Rule 8: yearly cap on active dates, for active slots only.
     if inp.settings.rules[8] and slot.active:
         if active_dates_before(inp, grid, s, d) >= inp.settings.max_active:
             out.append(8)
+    # Rule 9: weekday opt-out, for active slots only.
+    if slot.active and ((inp.no_weekday[s] >> weekday_of(inp.dates[d])) & 1) == 1:
+        out.append(9)
+    # Rule 10: holiday opt-out, for active slots only.
+    if slot.active and inp.no_holiday[s][d]:
+        out.append(10)
     return out
+
+
+def consecutive(inp, d):
+    """True when date index d exists and follows date index d - 1 by exactly one calendar day."""
+    if d <= 0 or d >= len(inp.dates):
+        return False
+    return inp.dates[d] - inp.dates[d - 1] == 1
+
+
+def night_on(inp, grid, s, x):
+    """True when s holds a Night cell on date index x."""
+    for j in range(len(inp.slots)):
+        if inp.slots[j].kind == NIGHT and grid[x][j] == s:
+            return True
+    return False
+
+
+def rest_blocked(inp, grid, s, d, k):
+    """Rule 7 for staff s in slot k on date index d: True when the rest after night forbids it.
+    Standby slots are never blocked. Backward only; the cell (d, k) itself is ignored."""
+    if not inp.slots[k].active:
+        return False
+    n1 = False
+    n2 = False
+    n3 = False
+    if consecutive(inp, d):
+        n1 = night_on(inp, grid, s, d - 1)
+        if consecutive(inp, d - 1):
+            n2 = night_on(inp, grid, s, d - 2)
+            if consecutive(inp, d - 2):
+                n3 = night_on(inp, grid, s, d - 3)
+    is_night = inp.slots[k].kind == NIGHT
+    if n1 and n2:
+        return True
+    if n1:
+        if is_night and inp.two_nights[s]:
+            return False
+        return True
+    if n2 and n3:
+        return True
+    if is_night and not inp.alt_nights[s]:
+        # one night block per run: any earlier night in the same run blocks a new one
+        x = d
+        while consecutive(inp, x):
+            x -= 1
+            if night_on(inp, grid, s, x):
+                return True
+    return False
 
 
 def active_dates_before(inp, grid, s, d):
@@ -71,19 +121,24 @@ def forward_cap_block(inp, grid, approved, s, d, k):
 
 
 def forward_night_block(inp, grid, approved, s, d, k):
-    """True when staff s on a night slot k of date d would collide with an approved
-    day/evening/standby D/E cell of s on the next calendar day (rule 7)."""
+    """True when rule 7 is on, slot k is a Night slot, and putting s there would make an
+    already approved later cell of s in the same run break rule 7. Cell (d, k) may be empty or
+    a GAP code (an approval fills a GAP cell); it is never overwritten when it holds a person."""
     if not inp.settings.rules[7]:
         return False
     if inp.slots[k].kind != NIGHT:
         return False
-    if d + 1 >= len(inp.dates):
+    if grid[d][k] >= 0:
         return False
-    if inp.dates[d + 1] != inp.dates[d] + 1:
-        return False
-    for j in range(len(inp.slots)):
-        kind = inp.slots[j].kind
-        if kind != NIGHT and kind != SBY_N:
-            if approved[d + 1][j] and grid[d + 1][j] == s:
-                return True
-    return False
+    saved = grid[d][k]
+    grid[d][k] = s
+    result = False
+    x = d + 1
+    while consecutive(inp, x):
+        for j in range(len(inp.slots)):
+            if approved[x][j] and grid[x][j] == s:
+                if rest_blocked(inp, grid, s, x, j):
+                    result = True
+        x += 1
+    grid[d][k] = saved
+    return result

@@ -110,6 +110,10 @@ VALIDATION_MESSAGES = [
     "Staff row <r>: name cannot be GAP",
     "Staff row <r>: Senior must be Y or N",
     "Staff row <r>: unknown Cannot do value <word>",
+    "Staff row <r>: Two nights then two off must be Y, N or blank",
+    "Staff row <r>: Night-off-night-off must be Y, N or blank",
+    "Staff row <r>: unknown weekday <word>",
+    "Staff row <r>: holiday <name> in Not on holidays is not on the Holidays sheet",
     "Holidays row <r>: holiday name is blank",
     "Holidays row <r>: holiday name must use plain ASCII characters",
     "Holidays row <r>: invalid date",
@@ -134,8 +138,8 @@ def fixed_fragments(fmt):
     return [f for f in re.split(r"<[^>]*>", fmt) if f]
 
 
-def test_validation_message_list_has_23_entries():
-    assert len(task3_message_formats()) == 23
+def test_validation_message_list_has_27_entries():
+    assert len(task3_message_formats()) == 27
 
 
 def test_validation_fragments_in_modvalidate():
@@ -184,12 +188,14 @@ def test_settings_keys_are_in_python_order_in_modtypes():
 def test_grule_on_covers_rule_8_and_the_cap_variable_exists():
     text = text_of(VBA_DIR / "modTypes.bas")
     m = re.search(r"^Public gRuleOn\(1 To (\d+)\) As Boolean", text, re.MULTILINE)
-    assert m and int(m.group(1)) >= 8
+    assert m and int(m.group(1)) >= 10
     assert re.search(r"^Public gMaxActive As Long", text, re.MULTILINE)
 
 
 REVIEW_TEXTS = ["yearly cap reached", "second special coag", "rule 2 second special coag",
-                "rule 8 yearly cap", "no free slot on this date", ": rule 2 not met"]
+                "rule 8 yearly cap", "no free slot on this date", ": rule 2 not met",
+                "opted out of weekday", "opted out of holiday", "rule 9 weekday opt-out",
+                "rule 10 holiday opt-out"]
 
 
 @pytest.mark.parametrize("s", REVIEW_TEXTS)

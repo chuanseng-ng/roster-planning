@@ -5,10 +5,11 @@ def good():
     settings = [["Year", "2027"], ["Count Day", "2"], ["Count Evening", "1"], ["Count Night", "2"],
                 ["Count Standby D/E", "1"], ["Count Standby N", "1"], ["Rule 1", "Y"],
                 ["Rule 2", "Y"], ["Rule 4", "Y"], ["Rule 5", "Y"], ["Rule 6", "Y"], ["Rule 7", "N"],
-                ["Rule 8", "Y"], ["Max active dates", "3"]]
-    staff = [["Ann", "Y", "Haem, special coag", "Night"],
-             ["Bob", "N", "", ""],
-             ["Cy", "N", "", "Day, Evening"]]
+                ["Rule 8", "Y"], ["Max active dates", "3"], ["Rule 9", "Y"], ["Rule 10", "Y"]]
+    staff = [["Ann", "Y", "Haem, special coag", "Night", "Y", "", "Mon, tuesday", "good friday"],
+             ["Bob", "N", "", "", "", "N", "", ""],
+             ["Cy", "N", "", "Day, Evening", " y ", " n ", " SAT ,, sunday ",
+              "New Year's Day, Good Friday,"]]
     holidays = [["New Year's Day", "2027-01-01", "N"], ["Good Friday", "2027-03-26", "N"]]
     lastyear = [["Good Friday", "2026-04-03", "Ann", "Day 1"]]
     leave = [["Bob", "2027-03-26", "2027-03-27", "Day"]]
@@ -63,8 +64,81 @@ def test_max_active_dates_invalid_forms():
 
 def test_new_keys_missing_give_only_missing_messages():
     raw = good()
-    raw.settings = raw.settings[:12]
+    raw.settings = raw.settings[:12] + raw.settings[14:]
     assert validate(raw) == ["Settings: missing key Rule 8", "Settings: missing key Max active dates"]
+
+
+def test_rule_9_and_10_yn_in_key_order():
+    raw = good()
+    raw.settings[14][1] = "maybe"
+    raw.settings[15][1] = ""
+    assert validate(raw) == ["Settings: Rule 9 must be Y or N", "Settings: Rule 10 must be Y or N"]
+
+
+def test_settings_keys_end_with_rule_9_and_rule_10():
+    from roster.model import SETTINGS_KEYS, SWITCHABLE_RULES
+    assert len(SETTINGS_KEYS) == 16
+    assert SETTINGS_KEYS[14:] == ["Rule 9", "Rule 10"]
+    assert SWITCHABLE_RULES == [1, 2, 4, 5, 6, 7, 8, 9, 10]
+
+
+def test_staff_option_columns_accept_y_n_blank_in_any_case():
+    raw = good()
+    raw.staff[1][4] = "y"
+    raw.staff[1][5] = " Y "
+    assert validate(raw) == []
+
+
+def test_staff_two_nights_and_alt_nights_must_be_y_n_or_blank():
+    raw = good()
+    raw.staff[1][4] = "maybe"
+    raw.staff[1][5] = "1"
+    assert validate(raw) == ["Staff row 2: Two nights then two off must be Y, N or blank",
+                             "Staff row 2: Night-off-night-off must be Y, N or blank"]
+
+
+def test_staff_unknown_weekday_reports_each_word_as_entered_trimmed():
+    raw = good()
+    raw.staff[0][6] = " Mon,Funday , wed, Thurs,,"
+    assert validate(raw) == ["Staff row 1: unknown weekday Funday",
+                             "Staff row 1: unknown weekday Thurs"]
+
+
+def test_staff_weekday_full_and_short_names_all_accepted():
+    raw = good()
+    raw.staff[1][6] = "MON,tue,Wed,THU,fri,Sat,sun,Monday,TUESDAY,wednesday,Thursday,Friday,Saturday,Sunday"
+    assert validate(raw) == []
+
+
+def test_staff_holiday_must_be_on_the_holidays_sheet():
+    raw = good()
+    raw.staff[1][7] = " good FRIDAY , Boxing Day ,, Easter  Monday"
+    assert validate(raw) == [
+        "Staff row 2: holiday Boxing Day in Not on holidays is not on the Holidays sheet",
+        "Staff row 2: holiday Easter  Monday in Not on holidays is not on the Holidays sheet"]
+
+
+def test_staff_option_messages_follow_cannot_do_in_column_order():
+    raw = good()
+    raw.staff[1][3] = "Lunch"
+    raw.staff[1][4] = "q"
+    raw.staff[1][5] = "q"
+    raw.staff[1][6] = "xx"
+    raw.staff[1][7] = "yy"
+    assert validate(raw) == [
+        "Staff row 2: unknown Cannot do value Lunch",
+        "Staff row 2: Two nights then two off must be Y, N or blank",
+        "Staff row 2: Night-off-night-off must be Y, N or blank",
+        "Staff row 2: unknown weekday xx",
+        "Staff row 2: holiday yy in Not on holidays is not on the Holidays sheet"]
+
+
+def test_staff_holiday_check_uses_the_holidays_table_even_when_a_row_is_blank_named():
+    raw = good()
+    raw.holidays[0][0] = ""
+    raw.staff[1][7] = "New Year's Day"
+    msgs = validate(raw)
+    assert "Staff row 2: holiday New Year's Day in Not on holidays is not on the Holidays sheet" in msgs
 
 
 def test_staff_name_blank():
