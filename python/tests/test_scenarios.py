@@ -132,6 +132,9 @@ def test_coag_standby():
             standby_coag += 1
     assert standby_coag == 1
     assert res.unmet[0] == []
+    # With rule 2 switched off the roster is different.
+    inp2, res2 = grid_with_rule_off("coag_standby", 2)
+    assert res2.grid != res.grid
 
 
 def test_coag_single():

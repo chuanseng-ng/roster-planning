@@ -65,7 +65,7 @@ def test_review_not_placed_and_nobody_considered():
     res = solved(inp)
     assert build_review(inp, res) == [
         ReviewRow(D1, "Night", "Night", "No senior", "no staff with this requirement", ""),
-        ReviewRow(D1, "", "", "No special coag", "no free slot in this group", "")]
+        ReviewRow(D1, "", "", "No special coag", "no free slot on this date", "")]
     # A considered person with no blocking rule reads "not placed".
     inp2 =make_inputs([("B1", "")], ["2027-01-01"], counts=(0, 0, 1, 0, 0))
     res2 = new_result(inp2)
@@ -114,15 +114,23 @@ def test_check_rule_3():
                                          "2027-01-01 Evening: B1 breaks rule 3"]
 
 
-def test_check_rule_3_with_a_special_coag_person_in_two_active_cells_also_shows_rule_2():
-    # Rule 2 looks at every other active cell of the date, including another cell of the same
-    # person, so A1 (special coag) in Day 1 and Day 2 breaks rules 2 and 3 in both cells.
+def test_review_unmet_entry_reason_depends_on_whether_it_has_a_group():
+    inp = make_inputs([("B1", "")], ["2027-01-01"], counts=(0, 0, 1, 0, 0))
+    res = new_result(inp)
+    res.grid[0][0] = 0
+    res.unmet[0] = [(1, GAP_SENIOR), (-1, GAP_COAG)]
+    assert build_review(inp, res) == [
+        ReviewRow(D1, "Night", "", "No senior", "no free slot in this group", ""),
+        ReviewRow(D1, "", "", "No special coag", "no free slot on this date", "")]
+
+
+def test_check_rule_3_with_a_special_coag_person_in_two_active_cells_shows_rule_3_only():
+    # Rule 2 needs a DIFFERENT person in the other active cell, so A1 (special coag) in Day 1
+    # and Day 2 breaks rule 3 only.
     inp = make_inputs(BASE, ["2027-01-01"])
     res = solved(inp)
     res.grid[0][1] = 0
-    assert check_rules(inp, res, []) == ["2027-01-01 Day 1: A1 breaks rule 2",
-                                         "2027-01-01 Day 1: A1 breaks rule 3",
-                                         "2027-01-01 Day 2: A1 breaks rule 2",
+    assert check_rules(inp, res, []) == ["2027-01-01 Day 1: A1 breaks rule 3",
                                          "2027-01-01 Day 2: A1 breaks rule 3"]
 
 
@@ -204,8 +212,7 @@ def test_check_rules_message_order():
     res.grid[1][0] = 7
     res.grid[1][1] = 7
     out = check_rules(inp, res, [])
-    assert out == ["2027-01-01 Day 1: A1 breaks rule 2", "2027-01-01 Day 1: A1 breaks rule 3",
-                   "2027-01-01 Day 2: A1 breaks rule 2", "2027-01-01 Day 2: A1 breaks rule 3",
+    assert out == ["2027-01-01 Day 1: A1 breaks rule 3", "2027-01-01 Day 2: A1 breaks rule 3",
                    "2027-03-10 Day 1: B6 breaks rule 3", "2027-03-10 Day 2: B6 breaks rule 3",
                    "2027-03-10 Day + evening: rule 1 not met", "2027-03-10: rule 2 not met"]
 

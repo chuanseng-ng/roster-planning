@@ -120,10 +120,12 @@ def build_review(inp, res):
             g = res.unmet[d][i][0]
             code = res.unmet[d][i][1]
             group_text = ""
+            unmet_reason = "no free slot on this date"
             if g >= 0:
                 group_text = GROUP_NAMES[g]
+                unmet_reason = "no free slot in this group"
             rows.append(ReviewRow(inp.dates[d], group_text, "", RULE_TEXT[code],
-                                  "no free slot in this group", ""))
+                                  unmet_reason, ""))
     return rows
 
 

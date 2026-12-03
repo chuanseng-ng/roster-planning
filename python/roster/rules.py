@@ -9,7 +9,8 @@ def blocking_rules(inp, grid, s, d, k):
     # Rule 2: a second special coag person in an active slot on this date.
     if inp.settings.rules[2] and slot.active and inp.coag[s]:
         for j in range(len(inp.slots)):
-            if j != k and inp.slots[j].active and grid[d][j] >= 0 and inp.coag[grid[d][j]]:
+            if j != k and inp.slots[j].active and grid[d][j] >= 0 and grid[d][j] != s \
+                    and inp.coag[grid[d][j]]:
                 out.append(2)
                 break
     # Rule 3: already in another cell of this date.
