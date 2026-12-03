@@ -40,7 +40,7 @@ Public Sub BuildPlanner()
 
     stage = "writing the headers"
     WriteHeader wb.Worksheets("Settings"), Array("Key", "Value")
-    WriteHeader wb.Worksheets("Staff"), Array("Name", "Title", "Senior", "Role", "Cannot do")
+    WriteHeader wb.Worksheets("Staff"), Array("Name", "Senior", "Role", "Cannot do")
     WriteHeader wb.Worksheets("Holidays"), Array("Holiday name", "Date", "Added")
     WriteHeader wb.Worksheets("LastYear"), Array("Holiday name", "Date", "Staff name", "Slot")
     WriteHeader wb.Worksheets("Leave"), Array("Staff name", "From date", "To date", "Shift")
@@ -51,7 +51,7 @@ Public Sub BuildPlanner()
 
     stage = "loading the sample data from fixtures\normal_year"
     LoadSettings wb.Worksheets("Settings"), repo & "\fixtures\normal_year\settings.csv"
-    LoadTable wb.Worksheets("Staff"), repo & "\fixtures\normal_year\staff.csv", 5, 0, 0
+    LoadTable wb.Worksheets("Staff"), repo & "\fixtures\normal_year\staff.csv", 4, 0, 0
     LoadTable wb.Worksheets("Holidays"), repo & "\fixtures\normal_year\holidays.csv", 3, 2, 0
     LoadTable wb.Worksheets("LastYear"), repo & "\fixtures\normal_year\lastyear.csv", 4, 2, 0
     LoadTable wb.Worksheets("Leave"), repo & "\fixtures\normal_year\leave.csv", 4, 2, 3

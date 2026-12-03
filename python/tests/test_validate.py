@@ -5,9 +5,9 @@ def good():
     settings = [["Year", "2027"], ["Count Day", "2"], ["Count Evening", "1"], ["Count Night", "2"],
                 ["Count Standby D/E", "1"], ["Count Standby N", "1"], ["Rule 1", "Y"],
                 ["Rule 2", "Y"], ["Rule 4", "Y"], ["Rule 5", "Y"], ["Rule 6", "Y"], ["Rule 7", "N"]]
-    staff = [["Ann", "Dr", "Y", "Haem, special coag", "Night"],
-             ["Bob", "Dr", "N", "", ""],
-             ["Cy", "Dr", "N", "", "Day, Evening"]]
+    staff = [["Ann", "Y", "Haem, special coag", "Night"],
+             ["Bob", "N", "", ""],
+             ["Cy", "N", "", "Day, Evening"]]
     holidays = [["New Year's Day", "2027-01-01", "N"], ["Good Friday", "2027-03-26", "N"]]
     lastyear = [["Good Friday", "2026-04-03", "Ann", "Day 1"]]
     leave = [["Bob", "2027-03-26", "2027-03-27", "Day"]]
@@ -61,12 +61,12 @@ def test_staff_name_gap():
 
 def test_staff_senior():
     raw = good()
-    raw.staff[1][2] = "Q"
+    raw.staff[1][1] = "Q"
     check(raw, "Staff row 2: Senior must be Y or N")
 
 def test_staff_cannot_do():
     raw = good()
-    raw.staff[1][4] = "Day, Lunch,"
+    raw.staff[1][3] = "Day, Lunch,"
     check(raw, "Staff row 2: unknown Cannot do value Lunch")
 
 def test_holiday_name_blank():
@@ -131,7 +131,7 @@ def test_leave_unknown_shift():
 
 def test_all_problems_reported_together():
     raw = good()
-    raw.staff[1][2] = "Q"
+    raw.staff[1][1] = "Q"
     raw.leave[0][3] = "Lunch"
     assert validate(raw) == ["Staff row 2: Senior must be Y or N",
                              "Leave row 1: unknown Shift Lunch"]

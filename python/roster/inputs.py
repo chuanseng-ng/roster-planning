@@ -38,15 +38,15 @@ def build_inputs(raw):
     for row in raw.staff:
         names.append(row[0].strip(' '))
         keys.append(norm(row[0]))
-        senior.append(norm(row[2]) == "Y")
+        senior.append(norm(row[1]) == "Y")
         has_coag = False
-        for piece in row[3].split(","):
+        for piece in row[2].split(","):
             if norm(piece) == "SPECIAL COAG":
                 has_coag = True
         coag.append(has_coag)
         mask = 0
         if rules[6]:
-            for piece in row[4].split(","):
+            for piece in row[3].split(","):
                 w = norm(piece)
                 if w == "DAY" or w == "EVENING" or w == "NIGHT":
                     mask |= piece_mask(w)

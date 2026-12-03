@@ -36,7 +36,7 @@ Hidden: Test (self-test scenarios and expectations), Approvals (applied exceptio
 
 | Sheet | Columns |
 | --- | --- |
-| Staff | Name, Title, Senior (Y/N), Role (comma-separated list), Cannot do (comma-separated: Day, Evening, Night) |
+| Staff | Name, Senior (Y/N), Role (comma-separated list), Cannot do (comma-separated: Day, Evening, Night) |
 | Holidays | Holiday name, Date, Added (Y on rows created by the expand button) |
 | LastYear | Holiday name, Date, Staff name, Slot |
 | Leave | Staff name, From date, To date, Shift (All / Day / Evening / Night) |
@@ -367,3 +367,161 @@ Added afterwards
   cannot be used; `docs/build-in-excel.md` is the guide. It is a build tool only and is not
   imported into the finished workbook. `python/tests/test_builder.py` compares it with
   `build.ps1` so the two build paths stay the same. Not yet run on a real PC.
+- The Title column was removed from the Staff sheet in the second round (see section 14.1).
+
+## 14. Second round of requirements (agreed 2026-12-02)
+
+User feedback after the first working build. Every item below was confirmed with the user. This
+section overrides sections 2 to 8 and 11 where they differ. It is delivered as four pull requests;
+each sub-section says which. Until a pull request is merged, the workbook behaves as described in
+the earlier sections.
+
+Unchanged: rule 1 (senior per group), rule 3 (one slot per person per date), rule 4 (last-year
+exemption), rule 5 (leave), rule 6 (Cannot do).
+
+### 14.1 Staff sheet (PR 1 and PR 3)
+
+- PR 1 removes the Title column. Nothing reads it; seniority has its own column.
+- PR 3 adds four columns. Final layout: Name, Senior, Role, Cannot do, Two nights then two off
+  (Y/N or blank), Night-off-night-off (Y/N or blank), Not on weekdays, Not on holidays.
+- Not on weekdays: comma-separated day names (Mon, Tue, Wed, Thu, Fri, Sat, Sun; full names also
+  accepted; case and spaces ignored).
+- Not on holidays: comma-separated holiday names, each of which must match a name on the Holidays
+  sheet (trimmed, case ignored).
+
+### 14.2 Rule 2, special coag (PR 2) — replaces the per-group rule
+
+- On each date exactly one special coag person holds an active slot, in either group. That covers
+  the whole date.
+- A second special coag person may not hold an active slot on that date. This is a per-person
+  blocking rule (reported as rule 2) and applies in every step of the search.
+- If no special coag person can be active, one must hold a standby slot (either standby slot).
+- If neither is possible the requirement is unmet: the first empty standby slot on the date (in
+  column order) becomes a "No special coag" GAP; if there is no empty standby slot, the last empty
+  active slot; if there is none, the requirement is recorded as unmet without a slot.
+- Search order per date becomes: senior step for day + evening, senior step for night, one special
+  coag step for the date, then the remaining slots. The special coag step is skipped when a special
+  coag person is already active (for example a senior who is also special coag), or when an
+  approved special coag person holds a standby slot.
+- Penalty and lower bound keep their meaning: 2 for an unmet requirement, 1 for the standby
+  fallback, now counted once per date instead of once per group.
+- A date with no active slots at all skips the rule. Rule 2 off switches off both parts.
+
+### 14.3 Rule 8, yearly cap (PR 2) — new
+
+- A person may hold an active slot on at most "Max active dates" roster dates in the year. Standby
+  does not count. Approved exceptions count.
+- Settings gains the key `Max active dates` (whole number 1 to 99, default 3) and the switch
+  `Rule 8`.
+- It is a per-person blocking rule for active slots, checked against the person's active count so
+  far when a date is solved. The rule checker counts over the whole year in date order and reports
+  the fourth and later active dates.
+- The sample data keeps 30 fictional staff and is changed to 25 seniors so that the sample year
+  fills without GAPs under the cap.
+
+### 14.4 Rule 7, rest after night (PR 3) — replaces "night or Standby N next day"
+
+A run is a maximal sequence of roster dates on consecutive calendar days. "Off" means no active
+slot; standby is allowed. Within a run, for a person:
+
+- Default: after an active night, the next day is off. Only one night in the run.
+- With "Two nights then two off": a second night on the day right after a night is allowed. After
+  two nights in a row the next two days are off. After a single night the next day is off. Never
+  three nights in a row.
+- With "Night-off-night-off": once the required rest has been taken, another night later in the
+  same run is allowed. Without it, a person has at most one night block (one night, or one pair
+  with the option above) per run.
+- After the required rest, day and evening slots are allowed again.
+- During regeneration around approved cells the rule also looks forward, as before: nobody is
+  given a night that would make an already-approved later cell break this rule.
+
+### 14.5 Rules 9 and 10, opt-outs (PR 3) — new
+
+- Rule 9: a person takes no active slot on a weekday listed in their Not on weekdays cell.
+- Rule 10: a person takes no active slot on any date whose holiday name is listed in their Not on
+  holidays cell.
+- Standby is allowed in both cases. Settings gains the switches `Rule 9` and `Rule 10`.
+- Fairness: an opted-out date is not an eligible date for that person, like an exempt date.
+
+### 14.6 Randomised tie-break (PR 4) — new
+
+- Candidate order becomes: lowest ratio, then fewest standby slots, then a random rank (replacing
+  name order). Rules and fairness still come first; the shuffle only separates people who are
+  otherwise tied.
+- Settings gains `Seed` (blank by default) and `Seed used`. Generate roster uses Seed when it holds
+  a whole number, otherwise picks a new seed; either way it writes the seed to Seed used. Apply
+  approvals and the rule checker reuse Seed used, so regeneration reproduces the same choices.
+- The random rank for a date depends only on the seed and that date's serial, so regenerating from
+  any date gives the same order for the later dates. Both engines use the same integer-only
+  generator (Park-Miller, computed with Schrage's method so it never exceeds 32-bit range).
+- Scenario fixtures carry a fixed Seed, so the self-test stays exact.
+
+### 14.7 Effects to expect
+
+- The cap makes GAPs unavoidable when staff are too few: a year needs about dates x 5 / cap people
+  and dates x 2 / cap seniors.
+- Existing workbooks must be rebuilt after PR 1 and PR 3, and staff data re-entered in the new
+  column layout.
+- Review and approvals gain the new rule numbers (2 second special coag, 8, 9, 10) as rules a
+  candidate "would break".
+
+## 15. Proposed later phase: normal roster planning (not agreed, not scheduled)
+
+Recorded 2026-12-02 from a question by the user. This is an assessment, not a requirement.
+Nothing here is implemented and nothing in sections 1 to 14 depends on it. It needs its own
+requirements and design before any work starts, and should follow the second round (section 14).
+
+### 15.1 The idea
+
+Reuse the workbook for ordinary (non-holiday) rostering. Public holidays are planned first, as
+today. A second pass then plans the normal dates and takes the public-holiday roster as fixed:
+holiday dates are never changed by the normal pass.
+
+### 15.2 Why it is feasible
+
+- The engine takes a list of dates and fills slots on each date under the rules. The Holidays
+  sheet is only the source of that list. A normal roster is the same engine run over every date
+  in a period.
+- Locked cells already exist. Approved exceptions are cells the search fills around without
+  changing, and the rest-after-night rule looks forward to them. Holiday dates would be locked
+  the same way, loaded from the finished holiday roster.
+
+### 15.3 What would have to change
+
+| Area | Holiday planning | Normal planning needs |
+| --- | --- | --- |
+| Dates | Entered by hand on Holidays | Every date in a chosen period, with holiday dates locked |
+| Holiday-only rules | Rule 4 (last-year exemption), rule 8 (yearly cap) | Switched off for normal dates without unlocking holiday dates |
+| Fairness | Active slots / eligible holiday dates | A separate count, so holiday duty neither distorts normal workload nor is ignored by accident |
+| Staffing per date | Fixed counts from Settings | Likely different on weekdays and weekends |
+| Output | One row per holiday date | Hundreds of dates; probably one sheet per month |
+
+### 15.4 Risks
+
+- Missing rules. Normal rostering usually needs limits the planner does not have: maximum working
+  days in a row, days off per week, weekend rotation, minimum rest between shifts, part-time
+  hours. Without them the result would satisfy the holiday rules but not be usable as a real
+  roster.
+- No look-ahead. The search solves one date at a time. That suits holidays, which are mostly
+  isolated dates. On consecutive days it can use up people early in a week and leave GAPs later;
+  it would need to become week-aware.
+- Size. This is a second product on the same engine, not an extension of round 2. The source
+  spec put normal rostering out of scope.
+
+### 15.5 What round 2 already contributes
+
+The night patterns (14.4), the weekday and holiday opt-outs (14.5) and the per-person Staff
+columns (14.1) are the parts a normal planner would build on.
+
+### 15.6 Suggested first step, if this goes ahead
+
+A small version: one month, the existing rules plus two or three new ones, holiday dates locked.
+
+### 15.7 Questions to answer before designing it
+
+1. Staffing: how many people per shift on an ordinary weekday and on a weekend?
+2. Working pattern: how many shifts per person per week or month; are there part-timers?
+3. Rules: which limits matter most (days in a row, weekends off, rest between shifts)?
+4. Period: planned a month at a time, or the whole year?
+5. Holiday duty: should working a public holiday earn a lighter normal load, or be counted
+   separately?

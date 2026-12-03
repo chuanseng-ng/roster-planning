@@ -99,9 +99,9 @@ def validate(raw):
                 msgs.append("Staff row " + str(r) + ": name must use plain ASCII characters")
             if norm(name) == "GAP":
                 msgs.append("Staff row " + str(r) + ": name cannot be GAP")
-        if norm(row[2]) != "Y" and norm(row[2]) != "N":
+        if norm(row[1]) != "Y" and norm(row[1]) != "N":
             msgs.append("Staff row " + str(r) + ": Senior must be Y or N")
-        for piece in row[4].split(","):
+        for piece in row[3].split(","):
             word = piece.strip(' ')
             if word != "" and not list_has(CANNOT_WORDS, norm(word)):
                 msgs.append("Staff row " + str(r) + ": unknown Cannot do value " + word)

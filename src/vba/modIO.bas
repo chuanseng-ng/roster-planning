@@ -89,7 +89,7 @@ Private Sub ReadTable(ByVal sheetName As String, ByVal width As Long, ByVal date
 End Sub
 
 Public Sub ReadSheetsToRaw()
-    ReadTable "Staff", 5, 0, 0, 0, gRawStaff, gRawStaffRows
+    ReadTable "Staff", 4, 0, 0, 0, gRawStaff, gRawStaffRows
     ReadTable "Holidays", 3, 2, 0, 0, gRawHolidays, gRawHolidaysRows
     ReadTable "LastYear", 4, 2, 0, 0, gRawLastYear, gRawLastYearRows
     ReadTable "Leave", 4, 2, 3, 0, gRawLeave, gRawLeaveRows
@@ -172,16 +172,16 @@ Public Sub BuildInputs()
     For r = 1 To gRawStaffRows
         s = r - 1
         gStaff(s) = Trim$(gRawStaff(r, 1))
-        gSenior(s) = (Norm(gRawStaff(r, 3)) = "Y")
+        gSenior(s) = (Norm(gRawStaff(r, 2)) = "Y")
         hasCoag = False
-        pieces = Split(gRawStaff(r, 4), ",")
+        pieces = Split(gRawStaff(r, 3), ",")
         For p = LBound(pieces) To UBound(pieces)
             If Norm(pieces(p)) = "SPECIAL COAG" Then hasCoag = True
         Next p
         gCoag(s) = hasCoag
         mask = 0
         If gRuleOn(6) Then
-            pieces = Split(gRawStaff(r, 5), ",")
+            pieces = Split(gRawStaff(r, 4), ",")
             For p = LBound(pieces) To UBound(pieces)
                 w = Norm(pieces(p))
                 If w = "DAY" Or w = "EVENING" Or w = "NIGHT" Then
