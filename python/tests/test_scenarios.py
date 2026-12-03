@@ -291,6 +291,7 @@ def test_long_weekend():
         for k in range(len(inp.slots)):
             if inp.slots[k].active:
                 assert res.grid[d][k] not in last_active
+    assert not has_gap(res)
     assert check_rules(inp, res, approvals) == []
 
 

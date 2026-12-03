@@ -130,15 +130,25 @@ def forward_night_block(inp, grid, approved, s, d, k):
         return False
     if grid[d][k] >= 0:
         return False
-    saved = grid[d][k]
-    grid[d][k] = s
-    result = False
+    # rest_blocked for every approved later cell of s in the run, before the night is written
+    before = []
     x = d + 1
     while consecutive(inp, x):
         for j in range(len(inp.slots)):
             if approved[x][j] and grid[x][j] == s:
-                if rest_blocked(inp, grid, s, x, j):
+                before.append(rest_blocked(inp, grid, s, x, j))
+        x += 1
+    saved = grid[d][k]
+    grid[d][k] = s
+    result = False
+    i = 0
+    x = d + 1
+    while consecutive(inp, x):
+        for j in range(len(inp.slots)):
+            if approved[x][j] and grid[x][j] == s:
+                if (not before[i]) and rest_blocked(inp, grid, s, x, j):
                     result = True
+                i += 1
         x += 1
     grid[d][k] = saved
     return result

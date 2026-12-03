@@ -503,14 +503,21 @@ def test_forward_looks_beyond_the_next_day():
     grid[2][0] = 0
     ap[2][0] = True
     assert forward_night_block(inp, grid, ap, 0, 0, 3) is False
-    # Approved Day cell on day 1 as the second rest day after nights on days -1 and 0 is not
-    # a forward case; but a night on day 0 and an approved night on day 1 with T, then an
-    # approved Day on day 2, is: the Day on day 2 is the first rest day after two nights.
+    # Approved Night on day 1 (T) and approved Day on day 2: that Day already breaks rule 7 on its
+    # own (rest day after the single night on day 1), so a night on day 0 changes nothing: False.
     inp, grid, ap = fwd_case([0, 1, 2], "T")
     grid[1][3] = 0
     ap[1][3] = True
     grid[2][0] = 0
     ap[2][0] = True
+    assert forward_night_block(inp, grid, ap, 0, 0, 3) is False
+    # With a rest day in between: nights on days 0 and 1 (T), approved Day on day 3 is allowed
+    # without the night on day 0 (second rest day not reached) but blocked with it: True.
+    inp, grid, ap = fwd_case([0, 1, 2, 3], "T")
+    grid[1][3] = 0
+    ap[1][3] = True
+    grid[3][0] = 0
+    ap[3][0] = True
     assert forward_night_block(inp, grid, ap, 0, 0, 3) is True
 
 
@@ -537,6 +544,23 @@ def test_forward_unapproved_cells_and_never_overwrites():
     grid[0][3] = GAP
     assert forward_night_block(inp, grid, ap, 0, 0, 3) is True
     assert grid[0][3] == GAP
+
+
+def test_forward_ignores_later_cells_already_blocked_before_the_night():
+    # An A person holds an approved pair of nights on days 2 and 3: the second one already
+    # breaks rule 7 on its own. A harmless night on day 0 must not be refused because of it.
+    inp, grid, ap = fwd_case([0, 1, 2, 3], "A")
+    grid[2][3] = 0
+    ap[2][3] = True
+    grid[3][3] = 0
+    ap[3][3] = True
+    assert rest_blocked(inp, grid, 0, 3, 3) is True       # already blocked, nothing placed
+    assert forward_night_block(inp, grid, ap, 0, 0, 3) is False
+    # a later cell that the new night newly blocks still counts
+    inp, grid, ap = fwd_case([0, 1, 2], "")
+    grid[1][0] = 0
+    ap[1][0] = True
+    assert forward_night_block(inp, grid, ap, 0, 0, 3) is True
 
 
 def test_forward_night_block_leaves_the_grid_unchanged():

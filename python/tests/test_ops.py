@@ -265,3 +265,25 @@ def test_later_approval_note_names_two_digit_rule_numbers():
     assert ok
     assert msg == "approval for Y on 2027-02-06 now also breaks rule 10"
     assert approvals[0].rules == [10]
+
+
+def test_forward_night_check_ignores_later_cells_that_will_be_regenerated():
+    # P has option T, full-day leave on 03-01, a generated (not approved) Night on 03-02 and an
+    # approved Day cell on 03-04. Approving P into the Night GAP on 03-01 breaks rule 5 only:
+    # the generated night on 03-02 is about to be regenerated, so it must not count.
+    dates = ["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04"]
+    inp = make_inputs([("P", "T"), ("Q", ""), ("R", "")], dates, counts=(1, 0, 1, 0, 0),
+                      rules_off=(1, 2, 8), leave=[("P", 0, 8)])
+    res = new_result(inp)
+    res.grid[0] = [1, GAP]
+    res.grid[1] = [1, 0]                    # generated Night for P, not approved
+    res.grid[2] = [2, 1]
+    res.grid[3] = [0, 2]                    # approved Day for P
+    res.approved[3][0] = True
+    before = [list(row) for row in res.grid]
+    assert approval_broken_rules(inp, res, 0, 1, 0) == [5]
+    assert res.grid == before               # the check leaves the grid unchanged
+    approvals = []
+    ok, msg = apply_approval(inp, res, approvals, 0, 1, 0)
+    assert ok
+    assert approvals[0].rules == [5]

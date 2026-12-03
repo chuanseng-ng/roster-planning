@@ -1,7 +1,7 @@
 import datetime
 
 from roster.engine import solve_year
-from roster.model import GAP_SENIOR, GAP_COAG, from_serial, norm
+from roster.model import GAP_SENIOR, GAP_COAG, EMPTY_CELL, from_serial, norm
 from roster.review import Approval
 from roster.rules import blocking_rules, forward_night_block, forward_cap_block
 
@@ -81,7 +81,17 @@ def approval_broken_rules(inp, res, d, k, s):
     for r in blocking_rules(inp, res.grid, s, d, k):
         if r != 3:
             _add_rule(out, r)
-    if forward_night_block(inp, res.grid, res.approved, s, d, k):
+    # Later cells that are not approved will be regenerated: they must not count as nights.
+    later = []
+    for x in range(len(inp.dates)):
+        row = []
+        for j in range(len(inp.slots)):
+            if x > d and not res.approved[x][j]:
+                row.append(EMPTY_CELL)
+            else:
+                row.append(res.grid[x][j])
+        later.append(row)
+    if forward_night_block(inp, later, res.approved, s, d, k):
         _add_rule(out, 7)
     if forward_cap_block(inp, res.grid, res.approved, s, d, k):
         _add_rule(out, 8)
