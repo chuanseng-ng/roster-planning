@@ -516,7 +516,7 @@ End Sub
 Private Function NoteFor(ByVal sheetName As String) As String
     Select Case sheetName
         Case "Settings"
-            NoteFor = "SETTINGS (input)" & vbLf & "The roster year, how many slots of each kind" & vbLf & "each date needs, and which rules are on (Y/N)." & vbLf & "Buttons: Generate roster, Start new year," & vbLf & "Run self-test."
+            NoteFor = "SETTINGS (input)" & vbLf & "The roster year, how many slots of each kind" & vbLf & "each date needs, which rules are on (Y/N)," & vbLf & "and the most active dates per person a year." & vbLf & "Buttons: Generate roster, Start new year," & vbLf & "Run self-test."
         Case "Staff"
             NoteFor = "STAFF (input)" & vbLf & "One row per person." & vbLf & "Senior: Y or N." & vbLf & "Role: comma-separated list; include" & vbLf & "Special Coag for special coag staff." & vbLf & "Cannot do: shifts the person never works" & vbLf & "(Day, Evening, Night; comma-separated)."
         Case "Holidays"

@@ -297,7 +297,7 @@ try {
     # and the build continues.
     $nl = [string][char]10
     $sheetNotes = @{}
-    $sheetNotes['Settings'] = 'SETTINGS (input)' + $nl + 'The roster year, how many slots of each kind' + $nl + 'each date needs, and which rules are on (Y/N).' + $nl + 'Buttons: Generate roster, Start new year,' + $nl + 'Run self-test.'
+    $sheetNotes['Settings'] = 'SETTINGS (input)' + $nl + 'The roster year, how many slots of each kind' + $nl + 'each date needs, which rules are on (Y/N),' + $nl + 'and the most active dates per person a year.' + $nl + 'Buttons: Generate roster, Start new year,' + $nl + 'Run self-test.'
     $sheetNotes['Staff'] = 'STAFF (input)' + $nl + 'One row per person.' + $nl + 'Senior: Y or N.' + $nl + 'Role: comma-separated list; include' + $nl + 'Special Coag for special coag staff.' + $nl + 'Cannot do: shifts the person never works' + $nl + '(Day, Evening, Night; comma-separated).'
     $sheetNotes['Holidays'] = 'HOLIDAYS (input)' + $nl + 'One row per public-holiday date in the' + $nl + 'Settings year. Expand long weekends adds the' + $nl + 'neighbouring Saturday, Sunday or Monday;' + $nl + 'added rows are marked Y and can be edited' + $nl + 'or deleted.'
     $sheetNotes['LastYear'] = 'LASTYEAR (input)' + $nl + 'Who was rostered on each holiday last year.' + $nl + 'Anyone in an active slot (Day, Evening, Night)' + $nl + 'is exempt from active slots on the same' + $nl + 'holiday this year; standby does not count.' + $nl + 'Start new year fills this from the Roster.'

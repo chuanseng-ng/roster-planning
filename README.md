@@ -129,7 +129,7 @@ If the build stops with "Class not registered", that PC has no desktop Excel reg
 ## First run
 
 1. Open `dist\PHRosterPlanner.xlsm` and click Enable Content (enable macros).
-2. The workbook comes with fictional sample data. Replace it with your own on the Staff, Holidays, LastYear and Leave sheets, and check the Settings sheet (year, number of slots, rule switches). Keep the header in row 1 of every sheet. A staff member cannot be named GAP.
+2. The workbook comes with fictional sample data. Replace it with your own on the Staff, Holidays, LastYear and Leave sheets, and check the Settings sheet (year, number of slots, rule switches, and the most active dates a person may have in the year). Keep the header in row 1 of every sheet. A staff member cannot be named GAP.
 3. On the Holidays sheet click "Expand long weekends" to add the neighbouring Saturday, Sunday or Monday around holidays that fall on a Friday, Saturday, Sunday or Monday (a Saturday or Sunday holiday adds the following Monday). Added rows carry the same holiday name and can be edited or deleted.
 4. On the Settings sheet click "Generate roster". Problems in the input are shown in a message box, or listed on the Review sheet from cell I1 when there are many. Row numbers in these messages count data rows: row 1 is the first row under the header, and blank rows are not counted.
 5. Open the Roster sheet. Slots that could not be filled show GAP. Work through the Review sheet: each row says which rule was not met and who could be considered. Type a staff name in the Approve column for each row you want to fill. Any staff name is accepted, not only the listed candidates.
