@@ -76,6 +76,17 @@ def validate(raw):
             t = value.strip(' ')
             if not (len(t) == 1 and DIGITS.find(t) >= 0):
                 msgs.append("Settings: " + key + " must be a whole number from 0 to 9")
+        elif key == "Max active dates":
+            t = value.strip(' ')
+            ok = len(t) >= 1 and len(t) <= 2
+            if ok:
+                for ch in t:
+                    if DIGITS.find(ch) < 0:
+                        ok = False
+            if ok and int(t) < 1:
+                ok = False
+            if not ok:
+                msgs.append("Settings: Max active dates must be a whole number from 1 to 99")
         else:
             if norm(value) != "Y" and norm(value) != "N":
                 msgs.append("Settings: " + key + " must be Y or N")

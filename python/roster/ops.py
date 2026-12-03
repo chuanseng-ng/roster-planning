@@ -3,7 +3,7 @@ import datetime
 from roster.engine import solve_year
 from roster.model import GAP_SENIOR, GAP_COAG, from_serial, norm
 from roster.review import Approval
-from roster.rules import blocking_rules, forward_night_block
+from roster.rules import blocking_rules, forward_night_block, forward_cap_block
 
 # Day offsets to add, by isoweekday: Mon=1 ... Sun=7.
 _OFFSETS = {1: (-2, -1), 5: (1, 2), 6: (1, 2), 7: (-1, 1)}
@@ -83,6 +83,8 @@ def approval_broken_rules(inp, res, d, k, s):
             _add_rule(out, r)
     if forward_night_block(inp, res.grid, res.approved, s, d, k):
         _add_rule(out, 7)
+    if forward_cap_block(inp, res.grid, res.approved, s, d, k):
+        _add_rule(out, 8)
     if res.grid[d][k] == GAP_SENIOR and not inp.senior[s]:
         _add_rule(out, 1)
     if res.grid[d][k] == GAP_COAG and not inp.coag[s]:

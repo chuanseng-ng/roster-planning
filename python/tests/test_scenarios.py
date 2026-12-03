@@ -59,9 +59,46 @@ def read_csv(path):
         return list(csv.reader(f))
 
 
+def active_dates(inp, res, s):
+    n = 0
+    for d in range(len(inp.dates)):
+        for k in range(len(inp.slots)):
+            if inp.slots[k].active and res.grid[d][k] == s:
+                n += 1
+                break
+    return n
+
+
+def coag_active_count(inp, res, d):
+    n = 0
+    for k in range(len(inp.slots)):
+        v = res.grid[d][k]
+        if inp.slots[k].active and v >= 0 and inp.coag[v]:
+            n += 1
+    return n
+
+
+def grid_with_rule_off(name, rule):
+    """Solve the scenario inputs again with one rule switched off in memory; returns the result."""
+    raw = gen_fixtures.read_scenario(os.path.join(FIXTURES, name))
+    inp = build_inputs(raw)
+    inp.settings.rules[rule] = False
+    res = new_result(inp)
+    solve_year(inp, res, 0)
+    return inp, res
+
+
+def test_every_scenario_has_the_cap_settings():
+    for name in gen_fixtures.scenario_names():
+        inp, res, approvals = solved(name)
+        assert inp.settings.rules[8] and inp.settings.max_active == 3, name
+
+
 def test_normal_year():
     inp, res, approvals = solved("normal_year")
     assert len(inp.staff) == 30
+    assert sum(1 for s in range(30) if inp.senior[s]) == 25
+    assert sum(1 for s in range(30) if inp.coag[s]) == 5
     assert len(inp.dates) == 11
     assert not has_gap(res)
     assert build_review(inp, res) == []
@@ -86,9 +123,54 @@ def test_coag_standby():
     for s in range(len(inp.staff)):
         if inp.coag[s]:
             assert inp.exempt[s][0]
+    # No special coag person can be active; exactly one holds a standby slot (either one).
+    assert coag_active_count(inp, res, 0) == 0
+    standby_coag = 0
     for name in ("Standby D/E", "Standby N"):
         v = res.grid[0][slot_index(inp, name)]
-        assert v >= 0 and inp.coag[v]
+        if inp.coag[v]:
+            standby_coag += 1
+    assert standby_coag == 1
+    assert res.unmet[0] == []
+
+
+def test_coag_single():
+    inp, res, approvals = solved("coag_single")
+    assert len(inp.dates) == 3
+    assert not has_gap(res)
+    assert len(build_review(inp, res)) == 0
+    assert check_rules(inp, res, approvals) == []
+    assert sum(1 for s in range(len(inp.staff)) if inp.coag[s]) >= 2
+    for d in range(len(inp.dates)):
+        assert coag_active_count(inp, res, d) == 1
+    # Without rule 2 the coag people sort first and fill the active slots together.
+    inp2, res2 = grid_with_rule_off("coag_single", 2)
+    assert res2.grid != res.grid
+    assert max(coag_active_count(inp2, res2, d) for d in range(len(inp2.dates))) >= 2
+
+
+def test_yearly_cap():
+    inp, res, approvals = solved("yearly_cap")
+    assert len(inp.staff) == 8 and len(inp.dates) == 5
+    for s in range(len(inp.staff)):
+        assert active_dates(inp, res, s) <= 3
+    assert check_rules(inp, res, approvals) == []
+    rows = build_review(inp, res)
+    assert len(rows) >= 1
+    capped = []
+    for r in rows:
+        for part in r.candidates.split("; "):
+            if part.endswith(" (rule 8 yearly cap)"):
+                name = part[:len(part) - len(" (rule 8 yearly cap)")]
+                assert active_dates(inp, res, staff_index(inp, name)) == 3
+                capped.append(name)
+    assert len(capped) >= 1
+    # With the cap switched off there is no such GAP.
+    inp2, res2 = grid_with_rule_off("yearly_cap", 8)
+    assert not has_gap(res2)
+    for r in build_review(inp2, res2):
+        assert "rule 8" not in r.candidates
+    assert max(active_dates(inp2, res2, s) for s in range(len(inp2.staff))) > 3
 
 
 def test_leave_cannot():
@@ -203,7 +285,7 @@ def test_no_scenario_is_cut_short():
 def test_expected_files_are_current(tmp_path):
     gen_fixtures.generate(str(tmp_path))
     names = gen_fixtures.scenario_names()
-    assert len(names) == 9
+    assert len(names) == 11
     for name in names:
         for fn in EXPECTED_FILES:
             with open(os.path.join(FIXTURES, name, fn), "rb") as f:

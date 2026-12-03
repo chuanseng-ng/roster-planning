@@ -3,14 +3,16 @@ from roster.inputs import build_inputs
 from roster.validate import validate
 from roster.model import to_serial
 
-def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None):
-    r = {"Rule 1": "Y", "Rule 2": "Y", "Rule 4": "Y", "Rule 5": "Y", "Rule 6": "Y", "Rule 7": "N"}
+def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None, max_active="3"):
+    r = {"Rule 8": "Y", "Rule 1": "Y", "Rule 2": "Y", "Rule 4": "Y", "Rule 5": "Y", "Rule 6": "Y", "Rule 7": "N"}
     if rules:
         r.update(rules)
     settings = [["Year", "2027"], ["Count Day", "2"], ["Count Evening", "1"], ["Count Night", "2"],
                 ["Count Standby D/E", "1"], ["Count Standby N", "1"]]
     for k in ["Rule 1", "Rule 2", "Rule 4", "Rule 5", "Rule 6", "Rule 7"]:
         settings.append([k, r[k]])
+    settings.append(["Rule 8", r["Rule 8"]])
+    settings.append(["Max active dates", max_active])
     if staff is None:
         staff = [["Ann", "Y", "Haem", "Night"], ["Bob", "N", "", ""]]
     if holidays is None:
@@ -70,3 +72,10 @@ def test_read_scenario_roundtrip(tmp_path):
     assert back == raw
     (tmp_path / "leave.csv").unlink()
     assert read_scenario(str(tmp_path)).leave == []
+
+
+def test_rule_8_and_max_active_read():
+    inp = build_inputs(tables())
+    assert inp.settings.rules[8] is True and inp.settings.max_active == 3
+    inp = build_inputs(tables(rules={"Rule 8": "n"}, max_active=" 12 "))
+    assert inp.settings.rules[8] is False and inp.settings.max_active == 12

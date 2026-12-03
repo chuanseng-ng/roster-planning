@@ -79,7 +79,7 @@ def test_expand_sorts_stably_by_date():
     assert rows == [["B", "2027-03-10", ""], ["A", "2027-03-10", ""], ["Late", "2027-05-20", ""]]
 
 
-STAFF_A = [("S1", "SC"), ("S2", "SC")] + [("B%d" % i, "") for i in range(1, 7)]
+STAFF_A = [("S1", "SC"), ("S2", "S")] + [("B%d" % i, "") for i in range(1, 7)]
 STAFF_B = [("S1", "S"), ("S2", "S"), ("C1", "C"), ("C2", "C")] + [("B%d" % i, "") for i in range(1, 6)]
 D3 = ["2027-01-01", "2027-03-10", "2027-05-20"]
 
@@ -99,7 +99,8 @@ def test_roster_to_lastyear_excludes_standby_and_gap():
 def test_approve_exempt_senior_into_gap_senior():
     inp = make_inputs(STAFF_B, D3, exempt=[("S1", 0), ("S1", 1), ("S1", 2)])
     res = solved(inp)
-    assert names(inp, res, 0) == ["S2", "C1", "B1", "C2", "GAP:S", "B2", "B3"]
+    # One coag step per date: C1 (first coag in order) takes Day 2; C2 is not placed as coag.
+    assert names(inp, res, 0) == ["S2", "C1", "B1", "B2", "GAP:S", "B3", "B4"]
     before = [list(r) for r in res.grid]
     approvals = []
     ok, msg = apply_approval(inp, res, approvals, 0, 4, 0)
@@ -132,7 +133,7 @@ def test_approve_on_last_date_index():
 def test_approve_non_senior_into_gap_senior_records_rule_1():
     inp = make_inputs(STAFF_B, D3, exempt=[("S1", 0), ("S1", 1), ("S1", 2)])
     res = solved(inp)
-    b1 = inp.staff.index("B4")       # not rostered on date 0
+    b1 = inp.staff.index("B5")       # not rostered on date 0
     assert b1 not in res.grid[0]
     approvals = []
     ok, msg = apply_approval(inp, res, approvals, 0, 4, b1)
@@ -182,3 +183,55 @@ def test_earlier_approval_merges_new_rule_into_later_one():
     assert msg == "approval for X on 2027-03-11 now also breaks rule 7"
     assert approvals[0].rules == [7]
     assert approvals[1].rules == [7]
+
+
+def approval_inputs(**kw):
+    staff = [("P%d" % i, "") for i in range(5)]
+    return make_inputs(staff, ["2027-01-01", "2027-03-10"], counts=(1, 1, 1, 0, 0),
+                       rules_off=(1, 2), max_active=1, **kw)
+
+
+def test_approval_broken_rules_rule_2_second_special_coag():
+    staff = [("X", "C"), ("Y", "C"), ("Z", "")] + [("B%d" % i, "") for i in range(1, 5)]
+    inp = make_inputs(staff, ["2027-01-01"])
+    res = new_result(inp)
+    res.grid[0][0] = 0                      # X (coag) active in Day 1
+    res.grid[0][1] = GAP
+    res.grid[0][5] = GAP_COAG
+    assert approval_broken_rules(inp, res, 0, 1, 1) == [2]       # Y: second coag in an active slot
+    assert approval_broken_rules(inp, res, 0, 1, 2) == []        # Z is not special coag
+    assert approval_broken_rules(inp, res, 0, 5, 1) == []        # Y into standby: fine, and coag
+    assert approval_broken_rules(inp, res, 0, 5, 2) == [2]       # non-coag into GAP:C
+    res.grid[0][3] = GAP_COAG
+    assert approval_broken_rules(inp, res, 0, 3, 2) == [2]
+
+
+def test_approval_broken_rules_rule_8_backward_and_forward():
+    inp = approval_inputs()
+    res = new_result(inp)
+    res.grid[0] = [0, 1, 2]
+    res.grid[1] = [GAP, 3, 4]
+    assert approval_broken_rules(inp, res, 1, 0, 0) == [8]       # P0 already active on date 0
+    assert approval_broken_rules(inp, res, 1, 0, 3 + 1) == []
+    res.grid[0] = [GAP, 1, 2]
+    res.grid[1] = [0, 3, 4]
+    res.approved[1][0] = True                                    # P0 approved active on date 1
+    assert approval_broken_rules(inp, res, 0, 0, 0) == [8]       # forward cap block
+    res.approved[1][0] = False
+    assert approval_broken_rules(inp, res, 0, 0, 0) == []
+
+
+def test_approval_merges_rule_8_into_a_later_approval():
+    inp = approval_inputs()
+    res = new_result(inp)
+    res.grid[0] = [GAP, 1, 2]
+    res.grid[1] = [0, 3, 4]
+    res.approved[1][0] = True
+    from roster.review import Approval
+    approvals = [Approval(1, 0, 0, [])]
+    ok, msg = apply_approval(inp, res, approvals, 0, 0, 0)
+    assert ok
+    assert msg == "approval for P0 on 2027-03-10 now also breaks rule 8"
+    assert [(a.d, a.k, a.s, a.rules) for a in approvals] == [(1, 0, 0, [8]), (0, 0, 0, [8])]
+    assert names(inp, res, 1) == ["P0", "P3", "P4"]
+    assert check_rules(inp, res, approvals) == []
