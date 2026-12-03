@@ -43,7 +43,7 @@ A message box appears when the build ends:
 
 | Message | Meaning |
 | --- | --- |
-| `Built ...\dist\PHRosterPlanner.xlsm` and `Self-test: PASS: 11 scenarios` | The workbook is ready to use. |
+| `Built ...\dist\PHRosterPlanner.xlsm` and `Self-test: PASS: 15 scenarios` | The workbook is ready to use. |
 | `The self-test did not pass:` followed by `FAIL` lines | The workbook was saved, but a rule does not behave as designed. Send the lines to the developer. |
 | `The build stopped while ...` followed by an error | The build did not finish and the half-built workbook was closed. See the table below. |
 

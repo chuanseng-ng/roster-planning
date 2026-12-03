@@ -203,9 +203,20 @@ def test_new_review_text_is_a_string_literal_in_modreview(s):
     assert any(s in lit for lit in string_literals(VBA_DIR / "modReview.bas")), s
 
 
-@pytest.mark.parametrize("proc", ["ActiveDatesBefore", "ForwardCapBlock"])
+@pytest.mark.parametrize("proc", ["ActiveDatesBefore", "ForwardCapBlock", "RestBlocked", "Consecutive"])
 def test_new_rule_procedures_are_public_in_modrules(proc):
     assert proc in public_procs()["modRules"]
+
+
+def test_weekday_index_is_public_in_modtypes():
+    assert "WeekdayIndex" in public_procs()["modTypes"]
+    text = text_of(VBA_DIR / "modTypes.bas")
+    assert "(gDates(d) + 5) Mod 7" in text
+
+
+def test_modapprovals_has_no_single_digit_rule_list_parsing():
+    # rule numbers reach 10: lists are parsed entry by entry as whole numbers
+    assert "12345678" not in text_of(VBA_DIR / "modApprovals.bas")
 
 
 # ---------------------------------------------------------------- build.ps1

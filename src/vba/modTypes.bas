@@ -40,6 +40,9 @@ Public gStaff() As String
 Public gSenior() As Boolean
 Public gCoag() As Boolean
 Public gCannot() As Long
+Public gTwoNights() As Boolean
+Public gAltNights() As Boolean
+Public gNoWeekday() As Long
 
 ' ---- dates ----
 Public gDateCount As Long
@@ -47,6 +50,7 @@ Public gDates() As Long
 Public gHoliday() As String
 Public gExempt() As Boolean
 Public gLeave() As Long
+Public gNoHoliday() As Boolean
 
 ' ---- result ----
 Public gGrid() As Long
@@ -79,7 +83,7 @@ Public gRawLeaveRows As Long
 Public gRawSettings() As String
 Public gRawSettingsRows As Long
 
-' Name of the i-th settings key, i = 0 to 13 (Python SETTINGS_KEYS).
+' Name of the i-th settings key, i = 0 to 15 (Python SETTINGS_KEYS).
 Public Function SettingsKey(ByVal i As Long) As String
     Select Case i
         Case 0
@@ -110,9 +114,18 @@ Public Function SettingsKey(ByVal i As Long) As String
             SettingsKey = "Rule 8"
         Case 13
             SettingsKey = "Max active dates"
+        Case 14
+            SettingsKey = "Rule 9"
+        Case 15
+            SettingsKey = "Rule 10"
         Case Else
             SettingsKey = ""
     End Select
+End Function
+
+' Weekday of date index d: 0 = Monday ... 6 = Sunday (Python weekday_of).
+Public Function WeekdayIndex(ByVal d As Long) As Long
+    WeekdayIndex = (gDates(d) + 5) Mod 7
 End Function
 
 Public Function KindName(ByVal kind As Long) As String

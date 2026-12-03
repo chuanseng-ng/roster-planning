@@ -190,7 +190,7 @@ try {
 
     # ------------------------------------------------------------ step 4
     Write-Header $sheetObjs['Settings']  @('Key', 'Value')
-    Write-Header $sheetObjs['Staff']     @('Name', 'Senior', 'Role', 'Cannot do')
+    Write-Header $sheetObjs['Staff']     @('Name', 'Senior', 'Role', 'Cannot do', 'Two nights then two off', 'Night-off-night-off', 'Not on weekdays', 'Not on holidays')
     Write-Header $sheetObjs['Holidays']  @('Holiday name', 'Date', 'Added')
     Write-Header $sheetObjs['LastYear']  @('Holiday name', 'Date', 'Staff name', 'Slot')
     Write-Header $sheetObjs['Leave']     @('Staff name', 'From date', 'To date', 'Shift')
@@ -199,13 +199,13 @@ try {
     Write-Header $sheetObjs['Summary']   @('Staff name', 'Active slots', 'Eligible dates', 'Ratio', 'Standby slots')
     Write-Header $sheetObjs['Approvals'] @('Date', 'Slot', 'Staff name', 'Rules broken')
 
-    # Settings rows 2-15: values are written as text (the VBA reads them with CStr)
+    # Settings rows 2-17: values are written as text (the VBA reads them with CStr)
     $ws = $sheetObjs['Settings']
     $ws.Columns.Item(1).NumberFormat = '@'
     $ws.Columns.Item(2).NumberFormat = '@'
     $setCsv = Read-CsvRows (Join-Path $fixDir 'settings.csv')
     $nSet = $setCsv.Rows.Count - 1
-    if ($nSet -ne 14) { throw ('settings.csv should hold 14 keys but holds ' + $nSet) }
+    if ($nSet -ne 16) { throw ('settings.csv should hold 16 keys but holds ' + $nSet) }
     $setData = New-Object 'object[,]' $nSet, 2
     for ($r = 0; $r -lt $nSet; $r++) {
         $src = $setCsv.Rows.Item($r + 1)
@@ -215,7 +215,7 @@ try {
     Write-Block $ws 2 1 $setData $nSet 2
 
     # ------------------------------------------------------------ step 5
-    Load-Table $sheetObjs['Staff']    (Join-Path $fixDir 'staff.csv')    4 @()
+    Load-Table $sheetObjs['Staff']    (Join-Path $fixDir 'staff.csv')    8 @()
     Load-Table $sheetObjs['Holidays'] (Join-Path $fixDir 'holidays.csv') 3 @(2)
     Load-Table $sheetObjs['LastYear'] (Join-Path $fixDir 'lastyear.csv') 4 @(2)
     Load-Table $sheetObjs['Leave']    (Join-Path $fixDir 'leave.csv')    4 @(2, 3)
@@ -298,7 +298,7 @@ try {
     $nl = [string][char]10
     $sheetNotes = @{}
     $sheetNotes['Settings'] = 'SETTINGS (input)' + $nl + 'The roster year, how many slots of each kind' + $nl + 'each date needs, which rules are on (Y/N),' + $nl + 'and the most active dates per person a year.' + $nl + 'Buttons: Generate roster, Start new year,' + $nl + 'Run self-test.'
-    $sheetNotes['Staff'] = 'STAFF (input)' + $nl + 'One row per person.' + $nl + 'Senior: Y or N.' + $nl + 'Role: comma-separated list; include' + $nl + 'Special Coag for special coag staff.' + $nl + 'Cannot do: shifts the person never works' + $nl + '(Day, Evening, Night; comma-separated).'
+    $sheetNotes['Staff'] = 'STAFF (input)' + $nl + 'One row per person.' + $nl + 'Senior: Y or N.' + $nl + 'Role: comma-separated list; include' + $nl + 'Special Coag for special coag staff.' + $nl + 'Cannot do: shifts the person never works' + $nl + '(Day, Evening, Night; comma-separated).' + $nl + 'Two nights then two off / Night-off-night-off:' + $nl + 'Y to allow that night pattern.' + $nl + 'Not on weekdays: e.g. Sat, Sun.' + $nl + 'Not on holidays: holiday names.'
     $sheetNotes['Holidays'] = 'HOLIDAYS (input)' + $nl + 'One row per public-holiday date in the' + $nl + 'Settings year. Expand long weekends adds the' + $nl + 'neighbouring Saturday, Sunday or Monday;' + $nl + 'added rows are marked Y and can be edited' + $nl + 'or deleted.'
     $sheetNotes['LastYear'] = 'LASTYEAR (input)' + $nl + 'Who was rostered on each holiday last year.' + $nl + 'Anyone in an active slot (Day, Evening, Night)' + $nl + 'is exempt from active slots on the same' + $nl + 'holiday this year; standby does not count.' + $nl + 'Start new year fills this from the Roster.'
     $sheetNotes['Leave'] = 'LEAVE (input)' + $nl + 'One row per leave period (From date to' + $nl + 'To date). Shift All blocks the whole date;' + $nl + 'Day, Evening or Night blocks that shift' + $nl + 'and its standby.'

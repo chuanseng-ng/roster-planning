@@ -375,6 +375,17 @@ Added afterwards
   `Rule 8` and `Max active dates` (section 14.3).
 - Round 2, PR 2: the sample data has 25 seniors among its 30 staff, and the sample-year spread is
   0.1750. The scenario set grew to 11 (`coag_single`, `yearly_cap`).
+- Round 2, PR 3: the Staff sheet has 8 columns (Two nights then two off, Night-off-night-off, Not on
+  weekdays, Not on holidays added) and Settings has 16 keys (`Rule 9`, `Rule 10` added at the end);
+  Python reference, VBA port, both builders, fixtures, tests and docs follow (sections 14.1, 14.4,
+  14.5).
+- Round 2, PR 3: rule 7 is rewritten as rest after night, with the two optional night patterns; the
+  forward check during regeneration compares each approved later cell before and after the
+  hypothetical night, so a later cell that already breaks rule 7 does not refuse a harmless night,
+  and approval checks treat later non-approved cells as empty. Rules 9 and 10 are new; rule numbers
+  now reach 10, so rule lists are read and written as whole numbers in ascending order.
+- Round 2, PR 3: the scenario set grew to 15 (`two_nights`, `alt_nights`, `weekday_optout`,
+  `holiday_optout`); `long_weekend` gained one more senior so it has no GAP.
 
 ## 14. Second round of requirements (agreed 2026-12-02)
 
