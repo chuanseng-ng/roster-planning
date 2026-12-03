@@ -20,7 +20,7 @@ def solved(inp):
     return res
 
 
-BASE = [("A1", "SC"), ("A2", "SC"), ("B1", ""), ("B2", ""), ("B3", ""), ("B4", ""), ("B5", ""), ("B6", "")]
+BASE = [("A1", "SC"), ("A2", "S"), ("B1", ""), ("B2", ""), ("B3", ""), ("B4", ""), ("B5", ""), ("B6", "")]
 # Default layout columns: 0 Day 1, 1 Day 2, 2 Evening, 3 Night 1, 4 Night 2, 5 Standby D/E, 6 Standby N.
 
 
@@ -40,18 +40,24 @@ def test_second_date_prefers_lowest_ratio_then_fewest_standby():
 
 
 def test_only_senior_for_one_group_reserves_gap_and_uses_coag_standby():
-    staff = [("S1", "SC"), ("S2", "SC")] + [("B%d" % i, "") for i in range(1, 7)]
+    # Order B1..B6, S2, S1 (S1 exempt, so last). S2 -> Day 1, no senior for night: GAP:S in Night 2.
+    # Coag step: S1 is the only coag person and is exempt: (a) none; (b) first standby slot in
+    # column order, Standby D/E. Then B1, B2, B3 fill Day 2, Evening, Night 1 and B4 Standby N.
+    staff = [("S1", "SC"), ("S2", "S")] + [("B%d" % i, "") for i in range(1, 7)]
     inp = make_inputs(staff, ["2027-01-01"], exempt=[("S1", 0)])
     res = solved(inp)
-    assert names(inp, res, 0) == ["S2", "B1", "B2", "B3", "GAP:S", "B4", "S1"]
+    assert names(inp, res, 0) == ["S2", "B1", "B2", "B3", "GAP:S", "S1", "B4"]
     assert not res.cut_short[0]
 
 
-def test_no_coag_at_all_reserves_both_standby_slots():
+def test_no_coag_at_all_reserves_first_standby_slot():
+    # One coag step per date: GAP:C in the first empty standby slot (Standby D/E) only; Standby N
+    # is filled by B4. Score (1,0,2) equals the bound (1,0,2) at the first leaf: 7 placements.
     staff = [("S1", "S"), ("S2", "S")] + [("B%d" % i, "") for i in range(1, 7)]
     inp = make_inputs(staff, ["2027-01-01"])
     res = solved(inp)
-    assert names(inp, res, 0) == ["S1", "B1", "B2", "S2", "B3", "GAP:C", "GAP:C"]
+    assert names(inp, res, 0) == ["S1", "B1", "B2", "S2", "B3", "GAP:C", "B4"]
+    assert res.nodes[0] == 7 and res.unmet[0] == []
 
 
 def test_matching_values():
@@ -60,23 +66,25 @@ def test_matching_values():
     assert max_matching(3, [[0, 1], [0], [2]]) == 3
 
 
-def test_coag_fallback_in_both_groups():
+def test_coag_fallback_once_per_date():
     # Coag staff C1, C2 are exempt, so they sort last and cannot take active slots.
-    # Order: B1..B6, S1, S2, C1, C2. S1 -> Day 1, C1 -> Standby D/E, S2 -> Night 1,
-    # C2 -> Standby N, then B1, B2, B3 into Day 2, Evening, Night 2. First leaf equals bound.
+    # Order: B1..B6, S1, S2, C1, C2. S1 -> Day 1, S2 -> Night 1, one coag step for the date:
+    # C1 -> Standby D/E (fallback, penalty 1; C2 stays out), then B1, B2, B3, B4 into Day 2,
+    # Evening, Night 2, Standby N. First leaf (0,0,1) equals the bound.
     staff = [("S1", "S"), ("S2", "S"), ("C1", "C"), ("C2", "C")] + [("B%d" % i, "") for i in range(1, 7)]
     inp = make_inputs(staff, ["2027-01-01"], exempt=[("C1", 0), ("C2", 0)])
     res = solved(inp)
-    assert names(inp, res, 0) == ["S1", "B1", "B2", "S2", "B3", "C1", "C2"]
+    assert names(inp, res, 0) == ["S1", "B1", "B2", "S2", "B3", "C1", "B4"]
     assert res.nodes[0] == 7 and not res.cut_short[0] and res.unmet[0] == []
 
 
 def test_coag_unmet_with_no_standby_slots():
-    # Order B1, S1, S2. S1 -> Day 1 (senior DE), coag DE unmet -> GAP:C in Evening (last empty
-    # active DE slot), S2 -> Night 1, coag N unmet -> GAP:C in Night 2, B1 -> Day 2.
+    # Order B1, S1, S2. S1 -> Day 1, S2 -> Night 1, the single coag step is unmet and reserves
+    # the last empty active slot (Night 2), B1 -> Day 2, Evening has nobody: GAP.
+    # Score (2,2,2) equals the bound (gapsA 2, activeA 2, one coag requirement) at the first leaf.
     inp = make_inputs([("S1", "S"), ("S2", "S"), ("B1", "")], ["2027-01-01"], counts=(2, 1, 2, 0, 0))
     res = solved(inp)
-    assert names(inp, res, 0) == ["S1", "B1", "GAP:C", "S2", "GAP:C"]
+    assert names(inp, res, 0) == ["S1", "B1", "GAP", "S2", "GAP:C"]
     assert res.unmet[0] == [] and res.nodes[0] == 5
 
 
@@ -85,13 +93,14 @@ def test_unmet_without_a_slot():
     inp = make_inputs([("B1", "")], ["2027-01-01"], counts=(0, 0, 1, 0, 0))
     res = solved(inp)
     assert names(inp, res, 0) == ["GAP:S"]
-    assert res.unmet[0] == [(1, GAP_COAG)]
+    assert res.unmet[0] == [(-1, GAP_COAG)]
 
 
 def test_plain_shortage_stops_at_the_bound():
-    # A1 (senior+coag, cannot do nights) -> Day 1; SC1 (only night-capable person) -> Night 1
-    # as senior N; Night 2 and Standby N nobody. First leaf (2,1,0) equals the bound.
-    staff = [("A1", "SCn")] + [("N%02d" % i, "n") for i in range(1, 19)] + [("SC1", "SC")]
+    # A1 (senior, cannot do nights) -> Day 1; SC1 (senior + coag, only night-capable person) ->
+    # Night 1 as senior N and as the date's coag; Night 2 and Standby N nobody. First leaf (2,1,0)
+    # equals the bound.
+    staff = [("A1", "Sn")] + [("N%02d" % i, "n") for i in range(1, 19)] + [("SC1", "SC")]
     assert len(staff) == 20
     inp = make_inputs(staff, ["2027-01-01"])
     res = solved(inp)
@@ -101,15 +110,16 @@ def test_plain_shortage_stops_at_the_bound():
 
 def test_backtracking_undoes_first_senior():
     # A1 is the only senior able to do Night; A2 (senior+coag, cannot Night). The first leaf puts
-    # A1 in Day 1 and leaves GAP:S for Night; search must reach A2 -> Day 1, A1 -> Night 1.
-    staff = [("A1", "SC"), ("A2", "SCn")] + [("B%d" % i, "") for i in range(1, 6)]
+    # A1 in Day 1, GAP:S in Night 2 and A2 (coag step) in Day 2: score (1,1,2). The search must
+    # reach A2 -> Day 1, A1 -> Night 1 with score (0,0,0).
+    staff = [("A1", "S"), ("A2", "SCn")] + [("B%d" % i, "") for i in range(1, 6)]
     inp = make_inputs(staff, ["2027-01-01"])
     res = solved(inp)
     assert names(inp, res, 0) == ["A2", "B1", "B2", "A1", "B3", "B4", "B5"]
 
 
 def test_rest_after_night():
-    staff = [("A1", "SC"), ("A2", "SC")] + [("B%d" % i, "") for i in range(1, 9)]
+    staff = [("A1", "SC"), ("A2", "S")] + [("B%d" % i, "") for i in range(1, 9)]
     inp = make_inputs(staff, ["2027-02-06", "2027-02-07"])
     res = solved(inp)
     assert names(inp, res, 0) == ["A1", "B1", "B2", "A2", "B3", "B4", "B5"]
@@ -143,7 +153,7 @@ def test_approved_cell_kept():
 def test_forward_night_block():
     # B1 cannot do Day/Evening but is approved in Day 1 on day 2. Without the forward block B1
     # would take Night 2 on day 1; with it, B1 goes to Standby N.
-    staff = [("A1", "SC"), ("A2", "SC"), ("B1", "de")] + [("B%d" % i, "") for i in range(2, 7)]
+    staff = [("A1", "SC"), ("A2", "S"), ("B1", "de")] + [("B%d" % i, "") for i in range(2, 7)]
     inp = make_inputs(staff, ["2027-02-06", "2027-02-07"])
     res = new_result(inp)
     res.grid[1][0] = 2
@@ -154,23 +164,23 @@ def test_forward_night_block():
 
 
 def test_node_cap(monkeypatch):
-    staff = [("S1", "SC"), ("S2", "SC")] + [("B%d" % i, "") for i in range(1, 7)]
+    staff = [("S1", "SC"), ("S2", "S")] + [("B%d" % i, "") for i in range(1, 7)]
     inp = make_inputs(staff, ["2027-01-01"], exempt=[("S1", 0)])
     monkeypatch.setattr(model, "NODE_CAP", 50)
     res = solved(inp)
     assert res.nodes[0] <= 51
     assert EMPTY_CELL not in res.grid[0]
-    assert names(inp, res, 0) == ["S2", "B1", "B2", "B3", "GAP:S", "B4", "S1"]
+    assert names(inp, res, 0) == ["S2", "B1", "B2", "B3", "GAP:S", "S1", "B4"]
 
 
 def test_node_cap_small(monkeypatch):
     # The first leaf needs 7 nodes; with cap 8 the 9th node trips the cut-off.
-    staff = [("S1", "SC"), ("S2", "SC")] + [("B%d" % i, "") for i in range(1, 7)]
+    staff = [("S1", "SC"), ("S2", "S")] + [("B%d" % i, "") for i in range(1, 7)]
     inp = make_inputs(staff, ["2027-01-01"], exempt=[("S1", 0)])
     monkeypatch.setattr(model, "NODE_CAP", 8)
     res = solved(inp)
     assert res.cut_short[0] is True and res.nodes[0] == 9
-    assert names(inp, res, 0) == ["S2", "B1", "B2", "B3", "GAP:S", "B4", "S1"]
+    assert names(inp, res, 0) == ["S2", "B1", "B2", "B3", "GAP:S", "S1", "B4"]
 
 
 def test_determinism():
@@ -225,23 +235,140 @@ def test_penalty_prefers_unmet_coag_slot_over_fallback_plus_gap(monkeypatch):
 def test_early_stop_matches_exhaustive_search_random(monkeypatch):
     rng = random.Random(20261126)
     checked = 0
-    for _ in range(200):
+    cap_bit = 0
+    all_dates = ["2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13"]
+    for _ in range(400):
         n = rng.randint(4, 7)
         staff = []
         for i in range(n):
             flags = "".join(f for f in "SCden" if rng.random() < 0.25)
             staff.append(("P%d" % i, flags))
         counts = tuple(rng.choice([0, 1, 1, 2]) for _ in range(5))
-        nd = rng.randint(1, 2)
-        dates = ["2027-02-10", "2027-02-11"][:nd]
+        nd = rng.randint(1, 4)
+        dates = all_dates[:nd]
         exempt = [(nm, d) for nm, _ in staff for d in range(nd) if rng.random() < 0.15]
         leave = [(nm, d, rng.choice([1, 2, 4, 8, 3])) for nm, _ in staff for d in range(nd)
                  if rng.random() < 0.15]
-        inp = make_inputs(staff, dates, counts=counts, exempt=exempt, leave=leave)
+        max_active = rng.choice([1, 2, 3])
+        rules_off = []
+        if rng.random() < 0.3:
+            rules_off.append(8)
+        if rng.random() < 0.3:
+            rules_off.append(2)
+        inp = make_inputs(staff, dates, counts=counts, exempt=exempt, leave=leave,
+                          max_active=max_active, rules_off=tuple(rules_off))
         res = solved(inp)
         ex = solved_exhaustive(inp, monkeypatch)
         if any(ex.cut_short):
             continue
         checked += 1
-        assert res.grid == ex.grid and res.unmet == ex.unmet
-    assert checked > 100
+        assert res.grid == ex.grid and res.unmet == ex.unmet and res.nodes <= ex.nodes
+        if 8 not in rules_off and max(res.active_count) >= max_active and nd > max_active:
+            cap_bit += 1
+    assert checked >= 300
+    assert cap_bit > 10
+
+
+# --- rule 2 per date, rule 8 --------------------------------------------------------
+
+def test_senior_who_is_coag_satisfies_both_and_second_coag_stays_out_of_active_slots():
+    # Order A0, A1, A2, B1..B4. A1 (senior+coag) -> Day 1, A2 (senior) -> Night 1; the coag step
+    # is skipped (A1 is an active coag). A0 (coag, first in order) is refused every active slot
+    # and takes Standby D/E; B1, B2, B3, B4 fill Day 2, Evening, Night 2, Standby N. Score
+    # (0,0,0) equals the bound at the first leaf: 6 placements plus A0 = 7 nodes.
+    staff = [("A0", "C"), ("A1", "SC"), ("A2", "S")] + [("B%d" % i, "") for i in range(1, 5)]
+    inp = make_inputs(staff, ["2027-01-01"])
+    res = solved(inp)
+    assert names(inp, res, 0) == ["A1", "B1", "B2", "A2", "B3", "A0", "B4"]
+    assert res.nodes[0] == 7 and res.unmet[0] == []
+    assert res.active_count == [0, 1, 1, 1, 1, 1, 0]
+    assert res.standby_count == [1, 0, 0, 0, 0, 0, 1]
+
+
+def test_rule_2_off_lets_coag_people_be_active_together():
+    staff = [("A0", "C"), ("A1", "SC"), ("A2", "S")] + [("B%d" % i, "") for i in range(1, 5)]
+    inp = make_inputs(staff, ["2027-01-01"], rules_off=(2,))
+    res = solved(inp)
+    assert names(inp, res, 0) == ["A1", "A0", "B1", "A2", "B2", "B3", "B4"]
+    assert res.nodes[0] == 7
+
+
+def test_coag_step_tries_all_active_slots_across_groups():
+    # Rule 1 off. A0 (coag, cannot do Day/Evening) is the first in order; the coag step tries every
+    # active slot in column order and A0 is eligible only for Night 1. Then B1, B2, B3 fill
+    # Day 1, Day 2, Evening, B4 Night 2, B5 Standby D/E, B6 Standby N.
+    staff = [("A0", "Cde")] + [("B%d" % i, "") for i in range(1, 7)]
+    inp = make_inputs(staff, ["2027-01-01"], rules_off=(1,))
+    res = solved(inp)
+    assert names(inp, res, 0) == ["B1", "B2", "B3", "A0", "B4", "B5", "B6"]
+    assert res.nodes[0] == 7
+
+
+def test_approved_standby_coag_skips_the_coag_step():
+    # A0 approved in Standby D/E. No coag step (no penalty, no placement): A1 -> Day 1, A2 ->
+    # Night 1, B1 Day 2, B2 Evening, B3 Night 2, B4 Standby N: 6 placements.
+    staff = [("A0", "C"), ("A1", "S"), ("A2", "S")] + [("B%d" % i, "") for i in range(1, 5)]
+    inp = make_inputs(staff, ["2027-01-01"])
+    res = new_result(inp)
+    res.grid[0][5] = 0
+    res.approved[0][5] = True
+    solve_year(inp, res, 0)
+    assert names(inp, res, 0) == ["A1", "B1", "B2", "A2", "B3", "A0", "B4"]
+    assert res.nodes[0] == 6
+
+
+def test_approved_active_coag_counts_and_blocks_other_coag_people():
+    # A0 (coag) approved in Day 2, so a coag person is already active. Order A0, A1, A2, B1..B4.
+    # Senior step DE: A1 (senior+coag) is refused all active slots, A2 -> Day 1. Senior step N: A1
+    # refused, A2 used: GAP:S in Night 2. Coag step skipped. B1 Evening, B2 Night 1, A1 Standby D/E
+    # (standby is never blocked), B3 Standby N. First leaf (1,1,2) is also the best: 7 nodes in all
+    # (6 for the leaf, then A2 -> Evening is the only option that is strictly better than a
+    # (1,1,2) leaf at that point, and its senior step N can only give (1,1,2), which is pruned).
+    staff = [("A0", "C"), ("A1", "SC"), ("A2", "S")] + [("B%d" % i, "") for i in range(1, 5)]
+    inp = make_inputs(staff, ["2027-01-01"])
+    res = new_result(inp)
+    res.grid[0][1] = 0
+    res.approved[0][1] = True
+    solve_year(inp, res, 0)
+    assert names(inp, res, 0) == ["A2", "A0", "B1", "B2", "GAP:S", "A1", "B3"]
+    assert res.nodes[0] == 7
+
+
+def test_cap_reached_gives_a_plain_gap():
+    # Rules 1 and 2 off, cap 1, three active slots. Date 0: P0 Day, P1 Evening, P2 Night.
+    # Date 1: order P3, P4, P0, P1, P2 (ratios 0, 0, 1/2 ...). P3 Day, P4 Evening, the cap blocks P0, P1,
+    # P2 from Night: GAP (1,1,0), the bound.
+    staff = [("P%d" % i, "") for i in range(5)]
+    inp = make_inputs(staff, ["2027-01-01", "2027-03-10"], counts=(1, 1, 1, 0, 0),
+                      rules_off=(1, 2), max_active=1)
+    res = solved(inp)
+    assert names(inp, res, 0) == ["P0", "P1", "P2"]
+    assert names(inp, res, 1) == ["P3", "P4", "GAP"]
+    assert res.nodes[0] == 3 and res.nodes[1] == 3
+    assert res.active_count == [1, 1, 1, 1, 1]
+    inp = make_inputs(staff, ["2027-01-01", "2027-03-10"], counts=(1, 1, 1, 0, 0),
+                      rules_off=(1, 2, 8), max_active=1)
+    assert names(inp, solved(inp), 1) == ["P3", "P4", "P0"]
+
+
+def test_cap_does_not_apply_to_standby():
+    # Cap 1, counts (1,0,0,1,0): Day and Standby D/E. Date 1: P0 (capped) may still take standby.
+    staff = [("P0", ""), ("P1", "")]
+    inp = make_inputs(staff, ["2027-01-01", "2027-03-10"], counts=(1, 0, 0, 1, 0),
+                      rules_off=(1, 2), max_active=1)
+    res = solved(inp)
+    assert names(inp, res, 0) == ["P0", "P1"]
+    assert names(inp, res, 1) == ["P1", "P0"]
+
+
+def test_forward_cap_block_keeps_an_earlier_date_free_for_an_approved_later_one():
+    # Cap 1. P0 is approved in Day on date 1, so P0 cannot also be active on date 0.
+    staff = [("P%d" % i, "") for i in range(5)]
+    inp = make_inputs(staff, ["2027-01-01", "2027-03-10"], counts=(1, 1, 1, 0, 0),
+                      rules_off=(1, 2), max_active=1)
+    res = new_result(inp)
+    res.grid[1][0] = 0
+    res.approved[1][0] = True
+    solve_year(inp, res, 0)
+    assert names(inp, res, 0) == ["P1", "P2", "P3"]
+    assert names(inp, res, 1) == ["P0", "P4", "GAP"]

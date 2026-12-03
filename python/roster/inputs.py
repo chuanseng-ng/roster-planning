@@ -26,9 +26,10 @@ def build_inputs(raw):
     for key in SETTINGS_KEYS[1:6]:
         counts.append(int(find_setting(raw, key).strip(' ')))
     rules = {}
-    for r in (1, 2, 4, 5, 6, 7):
+    for r in (1, 2, 4, 5, 6, 7, 8):
         rules[r] = norm(find_setting(raw, "Rule " + str(r))) == "Y"
-    settings = Settings(year, counts, rules)
+    max_active = int(find_setting(raw, "Max active dates").strip(' '))
+    settings = Settings(year, counts, rules, max_active)
 
     names = []
     keys = []

@@ -35,21 +35,54 @@ Private Function WhyText(ByVal rule As Long, ByVal k As Long) As String
         WhyText = "on leave"
     ElseIf rule = 6 Then
         WhyText = "cannot do " & KindName(gSlotKind(k))
-    Else
+    ElseIf rule = 7 Then
         WhyText = "rest after night"
+    ElseIf rule = 8 Then
+        WhyText = "yearly cap reached"
+    Else
+        WhyText = "second special coag"
+    End If
+End Function
+
+' Python _first_by_priority: the first blocking rule in the order 3, 4, 5, 6, 7, 8, 2.
+' rules is the non-empty comma-separated list.
+Private Function FirstByPriority(ByVal rules As String) As Long
+    Dim parts() As String
+
+    If HasRule(rules, 3) Then
+        FirstByPriority = 3
+    ElseIf HasRule(rules, 4) Then
+        FirstByPriority = 4
+    ElseIf HasRule(rules, 5) Then
+        FirstByPriority = 5
+    ElseIf HasRule(rules, 6) Then
+        FirstByPriority = 6
+    ElseIf HasRule(rules, 7) Then
+        FirstByPriority = 7
+    ElseIf HasRule(rules, 8) Then
+        FirstByPriority = 8
+    ElseIf HasRule(rules, 2) Then
+        FirstByPriority = 2
+    Else
+        parts = Split(rules, ",")
+        FirstByPriority = CLng(parts(0))
     End If
 End Function
 
 ' Python _cand_text.
 Private Function CandText(ByVal rule As Long) As String
-    If rule = 4 Then
+    If rule = 2 Then
+        CandText = "rule 2 second special coag"
+    ElseIf rule = 4 Then
         CandText = "rule 4 exemption"
     ElseIf rule = 5 Then
         CandText = "rule 5 leave"
     ElseIf rule = 6 Then
         CandText = "rule 6 cannot do"
-    Else
+    ElseIf rule = 7 Then
         CandText = "rule 7 rest after night"
+    Else
+        CandText = "rule 8 yearly cap"
     End If
 End Function
 
@@ -77,6 +110,7 @@ Private Sub GapRow(ByRef tmp() As String, ByVal n As Long, ByVal d As Long, ByVa
     Dim reasons As String
     Dim cands As String
     Dim reasonText As String
+    Dim ruleParts() As String
 
     code = gGrid(d, k)
     reasons = ""
@@ -93,8 +127,7 @@ Private Sub GapRow(ByRef tmp() As String, ByVal n As Long, ByVal d As Long, ByVa
             If Len(rules) = 0 Then
                 AppendPart reasons, gStaff(s) & ": not placed"
             Else
-                ' Left$(rules, 1) and Len(rules) = 1 below rely on rule numbers being single digits.
-                first = CLng(Left$(rules, 1))
+                first = FirstByPriority(rules)
                 AppendPart reasons, gStaff(s) & ": " & WhyText(first, k)
             End If
             placed = False
@@ -102,10 +135,13 @@ Private Sub GapRow(ByRef tmp() As String, ByVal n As Long, ByVal d As Long, ByVa
                 If gGrid(d, j) = s Then placed = True
             Next j
             If Not placed Then
-                If Len(rules) = 1 Then
-                    first = CLng(rules)
-                    If first >= 4 And first <= 7 Then
-                        AppendPart cands, gStaff(s) & " (" & CandText(first) & ")"
+                If Len(rules) > 0 Then
+                    ruleParts = Split(rules, ",")
+                    If UBound(ruleParts) = 0 Then
+                        first = CLng(ruleParts(0))
+                        If first <> 3 Then
+                            AppendPart cands, gStaff(s) & " (" & CandText(first) & ")"
+                        End If
                     End If
                 End If
             End If
@@ -130,6 +166,7 @@ Public Sub BuildReview()
     Dim v As Long
     Dim r As Long
     Dim c As Long
+    Dim unmetReason As String
 
     gRevCount = 0
     Erase gRev
@@ -152,8 +189,13 @@ Public Sub BuildReview()
         Next k
         For i = 0 To gUnmetCount(d) - 1
             n = n + 1
+            If gUnmetGroup(d, i) >= 0 Then
+                unmetReason = "no free slot in this group"
+            Else
+                unmetReason = "no free slot on this date"
+            End If
             PutRow tmp, n, TextFromSerial(gDates(d)), GroupName(gUnmetGroup(d, i)), "", RuleText(gUnmetCode(d, i)), _
-                   "no free slot in this group", ""
+                   unmetReason, ""
         Next i
     Next d
 
@@ -228,6 +270,21 @@ Private Function GroupApproved(ByVal d As Long, ByVal g As Long, ByVal rule As L
     Next a
 End Function
 
+' Python _date_approved: an approval on date index d, in any cell, listing the rule.
+Private Function DateApproved(ByVal d As Long, ByVal rule As Long) As Boolean
+    Dim a As Long
+
+    DateApproved = False
+    For a = 0 To gApprCount - 1
+        If gApprD(a) = d Then
+            If HasRule(Replace(gApprRules(a), " ", ""), rule) Then
+                DateApproved = True
+                Exit Function
+            End If
+        End If
+    Next a
+End Function
+
 ' Python check_rules. Messages joined with vbLf; "" when there are none.
 Public Function CheckRules() As String
     Dim out As String
@@ -246,6 +303,8 @@ Public Function CheckRules() As String
     Dim hasCoag As Boolean
     Dim unmet As Boolean
     Dim label As String
+    Dim excused As Boolean
+    Dim anyActive As Boolean
 
     out = ""
     If gDateCount < 1 Then
@@ -266,7 +325,12 @@ Public Function CheckRules() As String
                     parts = Split(rules, ",")
                     For i = 0 To UBound(parts)
                         r = CLng(parts(i))
-                        If Not CellApproved(d, k, r) Then
+                        If r = 2 Then
+                            excused = DateApproved(d, 2)
+                        Else
+                            excused = CellApproved(d, k, r)
+                        End If
+                        If Not excused Then
                             AppendMsg out, TextFromSerial(gDates(d)) & " " & gSlotName(k) & ": " & _
                                 gStaff(s) & " breaks rule " & CStr(r)
                         End If
@@ -281,7 +345,6 @@ Public Function CheckRules() As String
             nActive = 0
             negative = False
             hasSenior = False
-            hasCoag = False
             For k = 0 To gSlotCount - 1
                 If gSlotGroup(k) = g Then
                     v = gGrid(d, k)
@@ -291,7 +354,6 @@ Public Function CheckRules() As String
                         If gSlotActive(k) Then
                             If gSenior(v) Then hasSenior = True
                         End If
-                        If gCoag(v) Then hasCoag = True
                     End If
                 End If
             Next k
@@ -312,14 +374,27 @@ Public Function CheckRules() As String
                             AppendMsg out, label & "rule 1 not met"
                         End If
                     End If
-                    If gRuleOn(2) And Not hasCoag Then
-                        If Not GroupApproved(d, g, 2) Then
-                            AppendMsg out, label & "rule 2 not met"
-                        End If
-                    End If
                 End If
             End If
         Next g
+        ' Rule 2 is per date: one special coag person, active or in a standby slot.
+        anyActive = False
+        negative = False
+        hasCoag = False
+        For k = 0 To gSlotCount - 1
+            If gSlotActive(k) Then anyActive = True
+            v = gGrid(d, k)
+            If v < 0 Then
+                negative = True
+            Else
+                If gCoag(v) Then hasCoag = True
+            End If
+        Next k
+        If gRuleOn(2) And anyActive And Not negative And gUnmetCount(d) = 0 And Not hasCoag Then
+            If Not DateApproved(d, 2) Then
+                AppendMsg out, TextFromSerial(gDates(d)) & ": rule 2 not met"
+            End If
+        End If
     Next d
     CheckRules = out
 End Function

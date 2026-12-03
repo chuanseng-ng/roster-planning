@@ -127,3 +127,18 @@ def test_fixtures_are_ascii():
 def test_guide_names_the_module_and_macro():
     assert "build\\modBuilder.bas" in GUIDE
     assert "BuildPlanner" in GUIDE
+
+
+def test_both_builders_expect_14_settings_keys():
+    from roster import model
+    assert len(model.SETTINGS_KEYS) == 14
+    rows = (ROOT / "fixtures" / "normal_year" / "settings.csv").read_text(encoding="ascii").splitlines()
+    assert len(rows) == 15                                  # header + 14 keys
+    assert re.search(r"\$nSet -ne 14\b", PS1)
+    assert "should hold 14 keys" in PS1
+    assert "# Settings rows 2-15" in PS1
+    assert "If rowCount <> 15 Then" in BAS
+    assert "a header and 14 keys" in BAS
+    assert "ReDim block(1 To 14, 1 To 2)" in BAS
+    assert "For r = 1 To 14" in BAS
+    assert "ws.Cells(15, 2)).Value2 = block" in BAS

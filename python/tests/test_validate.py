@@ -4,7 +4,8 @@ from roster.validate import validate
 def good():
     settings = [["Year", "2027"], ["Count Day", "2"], ["Count Evening", "1"], ["Count Night", "2"],
                 ["Count Standby D/E", "1"], ["Count Standby N", "1"], ["Rule 1", "Y"],
-                ["Rule 2", "Y"], ["Rule 4", "Y"], ["Rule 5", "Y"], ["Rule 6", "Y"], ["Rule 7", "N"]]
+                ["Rule 2", "Y"], ["Rule 4", "Y"], ["Rule 5", "Y"], ["Rule 6", "Y"], ["Rule 7", "N"],
+                ["Rule 8", "Y"], ["Max active dates", "3"]]
     staff = [["Ann", "Y", "Haem, special coag", "Night"],
              ["Bob", "N", "", ""],
              ["Cy", "N", "", "Day, Evening"]]
@@ -38,6 +39,33 @@ def test_rule_yn():
     raw = good()
     raw.settings[6][1] = "maybe"
     check(raw, "Settings: Rule 1 must be Y or N")
+
+def test_rule_8_yn():
+    raw = good()
+    raw.settings[12][1] = "maybe"
+    assert validate(raw) == ["Settings: Rule 8 must be Y or N"]
+
+
+def test_max_active_dates_valid_forms():
+    for ok in ["1", "3", "10", "99", " 7 ", "07"]:
+        raw = good()
+        raw.settings[13][1] = ok
+        assert validate(raw) == [], ok
+
+
+def test_max_active_dates_invalid_forms():
+    msg = "Settings: Max active dates must be a whole number from 1 to 99"
+    for bad in ["0", "00", "100", "-1", "1.5", "x", "", "9 9", "1e1"]:
+        raw = good()
+        raw.settings[13][1] = bad
+        assert validate(raw) == [msg], bad
+
+
+def test_new_keys_missing_give_only_missing_messages():
+    raw = good()
+    raw.settings = raw.settings[:12]
+    assert validate(raw) == ["Settings: missing key Rule 8", "Settings: missing key Max active dates"]
+
 
 def test_staff_name_blank():
     raw = good()

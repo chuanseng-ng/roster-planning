@@ -25,7 +25,8 @@ Public Const NODE_CAP As Long = 200000
 ' ---- settings and slots ----
 Public gYear As Long
 Public gCounts(0 To 4) As Long
-Public gRuleOn(1 To 7) As Boolean
+Public gRuleOn(1 To 10) As Boolean
+Public gMaxActive As Long
 Public gSlotCount As Long
 Public gSlotKind() As Long
 Public gSlotGroup() As Long
@@ -78,7 +79,7 @@ Public gRawLeaveRows As Long
 Public gRawSettings() As String
 Public gRawSettingsRows As Long
 
-' Name of the i-th settings key, i = 0 to 11 (Python SETTINGS_KEYS).
+' Name of the i-th settings key, i = 0 to 13 (Python SETTINGS_KEYS).
 Public Function SettingsKey(ByVal i As Long) As String
     Select Case i
         Case 0
@@ -105,6 +106,10 @@ Public Function SettingsKey(ByVal i As Long) As String
             SettingsKey = "Rule 6"
         Case 11
             SettingsKey = "Rule 7"
+        Case 12
+            SettingsKey = "Rule 8"
+        Case 13
+            SettingsKey = "Max active dates"
         Case Else
             SettingsKey = ""
     End Select

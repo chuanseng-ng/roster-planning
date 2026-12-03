@@ -13,10 +13,11 @@ NODE_CAP = 200000
 RULE_TEXT = {GAP: "No eligible staff", GAP_SENIOR: "No senior", GAP_COAG: "No special coag"}
 CUT_SHORT_TEXT = "Search cut short"
 GAP_TEXT = "GAP"
-SWITCHABLE_RULES = [1, 2, 4, 5, 6, 7]
+SWITCHABLE_RULES = [1, 2, 4, 5, 6, 7, 8]
 SETTINGS_KEYS = ["Year", "Count Day", "Count Evening", "Count Night",
                  "Count Standby D/E", "Count Standby N",
-                 "Rule 1", "Rule 2", "Rule 4", "Rule 5", "Rule 6", "Rule 7"]
+                 "Rule 1", "Rule 2", "Rule 4", "Rule 5", "Rule 6", "Rule 7",
+                 "Rule 8", "Max active dates"]
 
 @dataclass
 class Slot:
@@ -52,7 +53,8 @@ def norm(text):
 class Settings:
     year: int
     counts: list            # 5 ints
-    rules: dict             # {1: bool, 2: bool, 4: bool, 5: bool, 6: bool, 7: bool}
+    rules: dict             # {1: bool, 2: bool, 4: bool, 5: bool, 6: bool, 7: bool, 8: bool}
+    max_active: int         # yearly cap on active dates per person (rule 8)
 
 @dataclass
 class Inputs:

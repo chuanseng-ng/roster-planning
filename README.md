@@ -11,7 +11,9 @@ The roster logic exists twice: in VBA inside the workbook, and in Python as a te
 
 ## Status
 
-- The first Windows build completed and the workbook's built-in self-test passed on all 9 scenarios, so the VBA reproduces the Python reference results.
+- The first Windows build (round 1) completed and the workbook's built-in self-test passed on all 9 scenarios, so the VBA reproduced the Python reference results at that time.
+- Round 2 of requirements is under way. PR 1 (the Title column removed from Staff) and PR 2 (special coag per date, and the new yearly cap, rule 8) are in the repository: Python reference, VBA port, both builders, fixtures, tests and these docs. PR 3 (per-person options) and PR 4 (randomised tie-break) are not started.
+- The VBA of PR 2 has not run yet: this change was written without Excel. The next Windows build is its first run, and it should print `PASS: 11 scenarios`. Until then treat the VBA as unconfirmed.
 - The Python tests and the VBA source checks run automatically on every push (the CI badge above).
 - The buttons (Expand long weekends, Generate roster, Apply approvals, Start new year) have not yet been confirmed in everyday use. The self-test exercises the roster logic in memory, not the reading and writing of your sheets.
 - The 2027 holiday dates in the sample data are unverified. Check them against the official MOM list before relying on a roster.
@@ -55,7 +57,7 @@ flowchart LR
 | Holidays | Input | Holiday name, Date, Added (Y on rows the long-weekend button created) |
 | LastYear | Input | Who was rostered on each holiday last year |
 | Leave | Input | Staff name, From date, To date, Shift (All, Day, Evening, Night) |
-| Settings | Input | Year, number of slots of each kind, a Y/N switch per rule |
+| Settings | Input | Year, number of slots of each kind, a Y/N switch per rule, and Max active dates (the yearly cap used by rule 8) |
 | Roster | Output | One row per date with the person in each slot |
 | Review | Output | One row per GAP: rule not met, reason, candidates, and an Approve column for you |
 | Summary | Output | Per person: active slots, eligible dates, ratio, standby slots; plus the spread |
@@ -64,19 +66,20 @@ Hovering over cell A1 on any sheet shows a short note on what that sheet is for.
 
 ### Rules
 
-The macro never breaks these. Rules 1, 2, 4, 5, 6 and 7 can each be switched off on the Settings sheet.
+The macro never breaks these. Rules 1, 2, 4, 5, 6, 7 and 8 can each be switched off on the Settings sheet.
 
 | # | Rule |
 | --- | --- |
 | 1 | Each group (day + evening; night) has a senior in an active slot. |
-| 2 | Each group has a special coag person in an active slot; if none can be, one is that group's standby. |
+| 2 | Each date has exactly one special coag person in an active slot, in either group. A second special coag person may not be active on that date. If none can be active, one holds a standby slot (either one). |
 | 3 | A person fills at most one slot per date. |
 | 4 | Anyone active on a holiday last year (matched by holiday name) is not active on that holiday this year. They may be standby. |
 | 5 | A person on leave is not placed in that shift or its standby. Shift All blocks the whole date. |
 | 6 | A person is never placed in a shift listed in their Cannot do column, or its standby. |
 | 7 | After an active night slot, a person can only take a night slot or Standby N on the next calendar day. |
+| 8 | A person holds an active slot on at most Max active dates dates in the year (Settings, default 3). Standby does not count; approved exceptions do. |
 
-Fairness decides who is tried first: the person with the lowest ratio of active slots so far to eligible dates this year, then the fewest standby slots, then name. In the sample year the spread between the highest and lowest ratio is 0.5000, because every date needs a senior in each group and there are only 6 seniors.
+Fairness decides who is tried first: the person with the lowest ratio of active slots so far to eligible dates this year, then the fewest standby slots, then name. In the sample year the spread between the highest and lowest ratio is 0.1750, with 25 seniors among the 30 fictional staff.
 
 When several rosters have the same number of GAPs, the planner prefers the one with fewer GAPs in active slots, and then the one that keeps the senior and special coag rules satisfied (using the standby fallback for special coag where needed).
 
@@ -108,7 +111,7 @@ You can also double-click `build\build.cmd` in File Explorer; the window then st
 The script opens Excel in the background (the Excel window appears while the self-test runs), builds the workbook, saves it as `dist\PHRosterPlanner.xlsm` and runs the built-in self-test. Loading the hidden Test sheet can take a minute. A successful build ends with:
 
 ```
-PASS: 9 scenarios
+PASS: 11 scenarios
 ```
 
 | Exit code | Meaning |
@@ -126,7 +129,7 @@ If the build stops with "Class not registered", that PC has no desktop Excel reg
 ## First run
 
 1. Open `dist\PHRosterPlanner.xlsm` and click Enable Content (enable macros).
-2. The workbook comes with fictional sample data. Replace it with your own on the Staff, Holidays, LastYear and Leave sheets, and check the Settings sheet (year, number of slots, rule switches). Keep the header in row 1 of every sheet. A staff member cannot be named GAP.
+2. The workbook comes with fictional sample data. Replace it with your own on the Staff, Holidays, LastYear and Leave sheets, and check the Settings sheet (year, number of slots, rule switches, and the most active dates a person may have in the year). Keep the header in row 1 of every sheet. A staff member cannot be named GAP.
 3. On the Holidays sheet click "Expand long weekends" to add the neighbouring Saturday, Sunday or Monday around holidays that fall on a Friday, Saturday, Sunday or Monday (a Saturday or Sunday holiday adds the following Monday). Added rows carry the same holiday name and can be edited or deleted.
 4. On the Settings sheet click "Generate roster". Problems in the input are shown in a message box, or listed on the Review sheet from cell I1 when there are many. Row numbers in these messages count data rows: row 1 is the first row under the header, and blank rows are not counted.
 5. Open the Roster sheet. Slots that could not be filled show GAP. Work through the Review sheet: each row says which rule was not met and who could be considered. Type a staff name in the Approve column for each row you want to fill. Any staff name is accepted, not only the listed candidates.
@@ -144,15 +147,15 @@ Nothing but Windows Excel can run VBA, so the roster logic was written and teste
 
 ```mermaid
 flowchart TD
-    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>228 tests]
+    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>294 tests]
     Py --> Gen[gen_fixtures.py]
-    Scen[9 scenario inputs<br/>fixtures/] --> Gen
+    Scen[11 scenario inputs<br/>fixtures/] --> Gen
     Gen --> Exp[Expected Roster, Review, Summary<br/>fixtures/*/expected_*.csv]
     Exp --> TestSheet[Hidden Test sheet<br/>loaded by build.ps1]
     VBA[VBA modules<br/>src/vba] --> Build[build.ps1<br/>Windows + Excel]
     TestSheet --> Build
     Build --> Self{VBA self-test:<br/>same results as Python?}
-    Self -- yes --> Pass[PASS: 9 scenarios]
+    Self -- yes --> Pass[PASS: 11 scenarios]
     Self -- no --> Fail[FAIL lines per scenario]
     Tests --> CI[CI on every push]
     Check[check_vba.py<br/>static checks on VBA text] --> CI
@@ -160,7 +163,7 @@ flowchart TD
 ```
 
 - **Python tests** cover each rule, the search, fairness, review rows, approvals and validation, and compare the search's early stop against the same search without it on random cases.
-- **Scenarios** each demonstrate one behaviour, for example an exempt senior leading to a GAP, special coag falling back to standby, or rest after night across consecutive dates.
+- **Scenarios** each demonstrate one behaviour, for example an exempt senior leading to a GAP, special coag falling back to standby, a single special coag person per date, the yearly cap, or rest after night across consecutive dates.
 - **Parity tests** check that the VBA sources and the build script agree with the Python on constants, user-visible text, validation messages, sheet names and macro names, and that the two build paths (`build.ps1` and `modBuilder.bas`) create the same sheets, headers, buttons and notes.
 - **The VBA self-test** runs every scenario inside Excel and compares the result cell by cell with the Python expectation.
 
@@ -185,7 +188,7 @@ CI cannot build the workbook or run the VBA self-test, because that needs deskto
 | `docs/build-in-excel.md` | Step-by-step guide for the in-Excel build |
 | `python/roster/` | Python reference engine: model, validation, rules, fairness, search, review, operations, fixture generator |
 | `python/tests/` | pytest suite, including the Python/VBA parity tests |
-| `fixtures/` | Nine scenarios (inputs and expected results) and `testsheet.csv` for the hidden Test sheet; `normal_year` is the sample data shipped in the workbook |
+| `fixtures/` | Eleven scenarios (inputs and expected results) and `testsheet.csv` for the hidden Test sheet; `normal_year` is the sample data shipped in the workbook |
 | `tools/check_vba.py` | Static checks on the VBA source text |
 | `docs/source-spec.md` | The original specification |
 | `docs/superpowers/specs/` | The implementation design, including every decision the original spec left open |

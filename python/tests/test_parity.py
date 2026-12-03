@@ -103,6 +103,7 @@ VALIDATION_MESSAGES = [
     "Settings: Year must be a whole number",
     "Settings: <key> must be a whole number from 0 to 9",
     "Settings: <key> must be Y or N",
+    "Settings: Max active dates must be a whole number from 1 to 99",
     "Staff row <r>: name is blank",
     "Staff row <r>: duplicate name <name>",
     "Staff row <r>: name must use plain ASCII characters",
@@ -133,8 +134,8 @@ def fixed_fragments(fmt):
     return [f for f in re.split(r"<[^>]*>", fmt) if f]
 
 
-def test_validation_message_list_has_22_entries():
-    assert len(task3_message_formats()) == 22
+def test_validation_message_list_has_23_entries():
+    assert len(task3_message_formats()) == 23
 
 
 def test_validation_fragments_in_modvalidate():
@@ -158,6 +159,47 @@ def test_validation_fragments_are_inside_string_literals():
             if frag not in joined:
                 missing.append((fmt, frag))
     assert missing == []
+
+
+# ---------------------------------------------------------------- settings keys, rules 2 and 8
+def string_literals(path):
+    literals = re.findall(r'"((?:[^"]|"")*)"', text_of(path))
+    return [l.replace('""', '"') for l in literals]
+
+
+@pytest.mark.parametrize("key", model.SETTINGS_KEYS)
+def test_settings_key_is_a_string_literal_in_modtypes(key):
+    assert key in string_literals(VBA_DIR / "modTypes.bas")
+
+
+def test_settings_keys_are_in_python_order_in_modtypes():
+    text = text_of(VBA_DIR / "modTypes.bas")
+    body = text[text.index("Public Function SettingsKey"):]
+    body = body[:body.index("End Function")]
+    keys = [m[1] for m in re.findall(r'Case (\d+)\s+SettingsKey = "([^"]*)"', body)]
+    assert keys == model.SETTINGS_KEYS
+    assert [int(m) for m in re.findall(r"Case (\d+)\s+SettingsKey", body)] == list(range(len(keys)))
+
+
+def test_grule_on_covers_rule_8_and_the_cap_variable_exists():
+    text = text_of(VBA_DIR / "modTypes.bas")
+    m = re.search(r"^Public gRuleOn\(1 To (\d+)\) As Boolean", text, re.MULTILINE)
+    assert m and int(m.group(1)) >= 8
+    assert re.search(r"^Public gMaxActive As Long", text, re.MULTILINE)
+
+
+REVIEW_TEXTS = ["yearly cap reached", "second special coag", "rule 2 second special coag",
+                "rule 8 yearly cap", "no free slot on this date", ": rule 2 not met"]
+
+
+@pytest.mark.parametrize("s", REVIEW_TEXTS)
+def test_new_review_text_is_a_string_literal_in_modreview(s):
+    assert any(s in lit for lit in string_literals(VBA_DIR / "modReview.bas")), s
+
+
+@pytest.mark.parametrize("proc", ["ActiveDatesBefore", "ForwardCapBlock"])
+def test_new_rule_procedures_are_public_in_modrules(proc):
+    assert proc in public_procs()["modRules"]
 
 
 # ---------------------------------------------------------------- build.ps1

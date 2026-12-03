@@ -1,7 +1,7 @@
 from roster import model
 from roster.model import GAP, GAP_SENIOR, GAP_COAG, EMPTY_CELL
 from roster.fairness import eligible_dates, candidate_order
-from roster.rules import blocking_rules, forward_night_block
+from roster.rules import blocking_rules, forward_night_block, forward_cap_block
 
 # NODE_CAP is read at call time as model.NODE_CAP (not imported by name) so tests can lower it.
 
@@ -68,16 +68,27 @@ class _Search:
         for s in range(ns):
             e = []
             for k in range(nk):
-                rules = [r for r in blocking_rules(inp, res.grid, s, d, k) if r != 3]
-                e.append(len(rules) == 0 and not forward_night_block(inp, res.grid, res.approved, s, d, k))
+                rules = [r for r in blocking_rules(inp, res.grid, s, d, k) if r != 3 and r != 2]
+                e.append(len(rules) == 0
+                         and not forward_night_block(inp, res.grid, res.approved, s, d, k)
+                         and not forward_cap_block(inp, res.grid, res.approved, s, d, k))
             self.elig.append(e)
+        # Number of active cells that hold a special coag person (approved cells count).
+        self.coag_active = 0
+        for k in range(nk):
+            if self.row[k] >= 0 and inp.slots[k].active and inp.coag[self.row[k]]:
+                self.coag_active += 1
         self.steps = []
         for g in (0, 1):
             if len(self.active_slots(g)) > 0:
                 if inp.settings.rules[1]:
                     self.steps.append(("senior", g))
-                if inp.settings.rules[2]:
-                    self.steps.append(("coag", g))
+        any_active = False
+        for k in range(nk):
+            if inp.slots[k].active:
+                any_active = True
+        if any_active and inp.settings.rules[2]:
+            self.steps.append(("coag", -1))
         for k in range(nk):
             if self.row[k] == EMPTY_CELL:
                 self.steps.append(("slot", k))
@@ -95,26 +106,33 @@ class _Search:
     def active_slots(self, g):
         return [k for k in range(self.nk) if self.inp.slots[k].group == g and self.inp.slots[k].active]
 
-    def standby_slots(self, g):
-        return [k for k in range(self.nk) if self.inp.slots[k].group == g and not self.inp.slots[k].active]
-
     def has_senior(self, g):
         for k in self.active_slots(g):
             if self.row[k] >= 0 and self.inp.senior[self.row[k]]:
                 return True
         return False
 
-    def has_coag(self, g):
-        for k in self.active_slots(g):
-            if self.row[k] >= 0 and self.inp.coag[self.row[k]]:
-                return True
-        for k in self.standby_slots(g):
-            if self.row[k] >= 0 and self.res.approved[self.d][k] and self.inp.coag[self.row[k]]:
-                return True
+    def has_coag(self):
+        """True when the date's coag requirement is already met: a special coag person is active,
+        or an approved special coag person holds a standby slot."""
+        if self.coag_active > 0:
+            return True
+        for k in range(self.nk):
+            if not self.inp.slots[k].active:
+                if self.row[k] >= 0 and self.res.approved[self.d][k] and self.inp.coag[self.row[k]]:
+                    return True
         return False
 
+    def coag_ok(self, s, k):
+        """A special coag person may take an active slot only when none is active yet."""
+        if not self.inp.settings.rules[2]:
+            return True
+        if not self.inp.slots[k].active or not self.inp.coag[s]:
+            return True
+        return self.coag_active == 0
+
     def free(self, s, k):
-        return (not self.used[s]) and self.elig[s][k]
+        return (not self.used[s]) and self.elig[s][k] and self.coag_ok(s, k)
 
     # --- lower bound --------------------------------------------------------
     def lower_bound(self):
@@ -143,30 +161,28 @@ class _Search:
                         req_a += 1
                         pen += 2
             elif kind == "coag":
-                if not self.has_coag(g):
+                if not self.has_coag():
                     found = False
                     for s in order:
                         if inp.coag[s]:
-                            for k in self.active_slots(g):
-                                if self.row[k] == EMPTY_CELL and self.free(s, k):
+                            for k in range(self.nk):
+                                if inp.slots[k].active and self.row[k] == EMPTY_CELL and self.free(s, k):
                                     found = True
                     if not found:
-                        k1 = None
-                        for k in self.standby_slots(g):
-                            if self.row[k] == EMPTY_CELL:
-                                k1 = k
-                                break
+                        has_standby = False
                         ok = False
-                        if k1 is not None:
-                            for s in order:
-                                if inp.coag[s] and self.free(s, k1):
-                                    ok = True
+                        for k in range(self.nk):
+                            if not inp.slots[k].active and self.row[k] == EMPTY_CELL:
+                                has_standby = True
+                                for s in order:
+                                    if inp.coag[s] and self.free(s, k):
+                                        ok = True
                         if ok:
                             pen += 1
                         else:
                             pen += 2
                             req_g += 1
-                            if k1 is None:
+                            if not has_standby:
                                 req_a += 1
         return (max(gaps_a, req_g), max(active_a, req_a), pen)
 
@@ -187,7 +203,7 @@ class _Search:
                 self.rec(i + 1)
                 return
             for s in self.order:
-                if not self.used[s] and self.elig[s][x]:
+                if not self.used[s] and self.elig[s][x] and self.coag_ok(s, x):
                     self.try_place(i, s, x, (0, 0, 0))
                     if self.stop:
                         return
@@ -201,7 +217,7 @@ class _Search:
             for s in self.order:
                 if inp.senior[s] and not self.used[s]:
                     for k in self.active_slots(g):
-                        if row[k] == EMPTY_CELL and self.elig[s][k]:
+                        if row[k] == EMPTY_CELL and self.elig[s][k] and self.coag_ok(s, k):
                             self.try_place(i, s, k, (0, 0, 0))
                             if self.stop:
                                 return
@@ -211,34 +227,35 @@ class _Search:
                     k = kk
             self.try_gap(i, k, GAP_SENIOR, g)
             return
-        # kind == "coag"
-        g = x
-        if self.has_coag(g):
+        # kind == "coag": one step per date
+        if self.has_coag():
             self.rec(i + 1)
             return
-        for s in self.order:                                   # (a) active
+        for s in self.order:                                   # (a) any active slot
             if inp.coag[s] and not self.used[s]:
-                for k in self.active_slots(g):
-                    if row[k] == EMPTY_CELL and self.elig[s][k]:
+                for k in range(self.nk):
+                    if inp.slots[k].active and row[k] == EMPTY_CELL and self.elig[s][k] \
+                            and self.coag_ok(s, k):
                         self.try_place(i, s, k, (0, 0, 0))
                         if self.stop:
                             return
-        k = None
-        for kk in self.standby_slots(g):
-            if row[kk] == EMPTY_CELL:
+        for s in self.order:                                   # (b) fallback: any standby slot
+            if inp.coag[s] and not self.used[s]:
+                for k in range(self.nk):
+                    if not inp.slots[k].active and row[k] == EMPTY_CELL and self.elig[s][k]:
+                        self.try_place(i, s, k, (0, 0, 1))
+                        if self.stop:
+                            return
+        k = None                                               # (c) unmet
+        for kk in range(self.nk):
+            if not inp.slots[kk].active and row[kk] == EMPTY_CELL:
                 k = kk
                 break
-        if k is not None:                                      # (b) fallback
-            for s in self.order:
-                if inp.coag[s] and not self.used[s] and self.elig[s][k]:
-                    self.try_place(i, s, k, (0, 0, 1))
-                    if self.stop:
-                        return
-        if k is None:                                          # (c) unmet
-            for kk in self.active_slots(g):
-                if row[kk] == EMPTY_CELL:
+        if k is None:
+            for kk in range(self.nk):
+                if inp.slots[kk].active and row[kk] == EMPTY_CELL:
                     k = kk
-        self.try_gap(i, k, GAP_COAG, g)
+        self.try_gap(i, k, GAP_COAG, -1)
 
     def try_place(self, i, s, k, delta):
         new = _add(self.score, delta)
@@ -253,11 +270,15 @@ class _Search:
             return
         self.row[k] = s
         self.used[s] = True
+        if self.inp.slots[k].active and self.inp.coag[s]:
+            self.coag_active += 1
         old = self.score
         self.score = new
         self.rec(i + 1)
         self.row[k] = EMPTY_CELL
         self.used[s] = False
+        if self.inp.slots[k].active and self.inp.coag[s]:
+            self.coag_active -= 1
         self.score = old
 
     def try_gap(self, i, k, code, g):
