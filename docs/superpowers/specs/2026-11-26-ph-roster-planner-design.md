@@ -368,6 +368,13 @@ Added afterwards
   imported into the finished workbook. `python/tests/test_builder.py` compares it with
   `build.ps1` so the two build paths stay the same. Not yet run on a real PC.
 - The Title column was removed from the Staff sheet in the second round (see section 14.1).
+- Round 2, PR 2: rule 2 became per date (exactly one special coag person active per date, a second
+  one is blocked, standby fallback, one coag step per date with the unmet requirement recorded
+  without a group); the review and checker follow (section 14.2).
+- Round 2, PR 2: rule 8 is a yearly cap on active dates per person, set by the Settings keys
+  `Rule 8` and `Max active dates` (section 14.3).
+- Round 2, PR 2: the sample data has 25 seniors among its 30 staff, and the sample-year spread is
+  0.1750. The scenario set grew to 11 (`coag_single`, `yearly_cap`).
 
 ## 14. Second round of requirements (agreed 2026-12-02)
 

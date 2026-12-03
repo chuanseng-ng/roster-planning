@@ -199,13 +199,13 @@ try {
     Write-Header $sheetObjs['Summary']   @('Staff name', 'Active slots', 'Eligible dates', 'Ratio', 'Standby slots')
     Write-Header $sheetObjs['Approvals'] @('Date', 'Slot', 'Staff name', 'Rules broken')
 
-    # Settings rows 2-13: values are written as text (the VBA reads them with CStr)
+    # Settings rows 2-15: values are written as text (the VBA reads them with CStr)
     $ws = $sheetObjs['Settings']
     $ws.Columns.Item(1).NumberFormat = '@'
     $ws.Columns.Item(2).NumberFormat = '@'
     $setCsv = Read-CsvRows (Join-Path $fixDir 'settings.csv')
     $nSet = $setCsv.Rows.Count - 1
-    if ($nSet -ne 12) { throw ('settings.csv should hold 12 keys but holds ' + $nSet) }
+    if ($nSet -ne 14) { throw ('settings.csv should hold 14 keys but holds ' + $nSet) }
     $setData = New-Object 'object[,]' $nSet, 2
     for ($r = 0; $r -lt $nSet; $r++) {
         $src = $setCsv.Rows.Item($r + 1)

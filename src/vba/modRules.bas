@@ -12,8 +12,8 @@ Private Sub AddRule(ByRef ruleList As String, ByVal r As Long)
     End If
 End Sub
 
-' Rules among 3,4,5,6,7 that stop staff s taking slot k on date index d, ascending.
-' The cell (d, k) itself is ignored.
+' Rules among 2,3,4,5,6,7,8 that stop staff s taking slot k on date index d, ascending.
+' The cell (d, k) itself is ignored. Backward only: later dates are never looked at.
 Public Function BlockingRules(ByVal s As Long, ByVal d As Long, ByVal k As Long) As String
     Dim out As String
     Dim j As Long
@@ -23,6 +23,27 @@ Public Function BlockingRules(ByVal s As Long, ByVal d As Long, ByVal k As Long)
 
     out = ""
     mask = gSlotMask(k)
+    ' Rule 2: a second special coag person in an active slot on this date.
+    If gRuleOn(2) Then
+        If gSlotActive(k) Then
+            If gCoag(s) Then
+                For j = 0 To gSlotCount - 1
+                    If j <> k Then
+                        If gSlotActive(j) Then
+                            If gGrid(d, j) >= 0 Then
+                                If gGrid(d, j) <> s Then
+                                    If gCoag(gGrid(d, j)) Then
+                                        AddRule out, 2
+                                        Exit For
+                                    End If
+                                End If
+                            End If
+                        End If
+                    End If
+                Next j
+            End If
+        End If
+    End If
     ' Rule 3: already in another cell of this date.
     For j = 0 To gSlotCount - 1
         If j <> k Then
@@ -65,7 +86,61 @@ Public Function BlockingRules(ByVal s As Long, ByVal d As Long, ByVal k As Long)
             End If
         End If
     End If
+    ' Rule 8: yearly cap on active dates, for active slots only.
+    If gRuleOn(8) Then
+        If gSlotActive(k) Then
+            If ActiveDatesBefore(s, d) >= gMaxActive Then
+                AddRule out, 8
+            End If
+        End If
+    End If
     BlockingRules = out
+End Function
+
+' Number of date indexes d2 < d on which s holds an active slot in gGrid.
+Public Function ActiveDatesBefore(ByVal s As Long, ByVal d As Long) As Long
+    Dim n As Long
+    Dim d2 As Long
+    Dim j As Long
+
+    n = 0
+    For d2 = 0 To d - 1
+        For j = 0 To gSlotCount - 1
+            If gSlotActive(j) Then
+                If gGrid(d2, j) = s Then
+                    n = n + 1
+                    Exit For
+                End If
+            End If
+        Next j
+    Next d2
+    ActiveDatesBefore = n
+End Function
+
+' True when rule 8 is on, slot k is active, and the active dates of s before d plus the
+' later dates on which s holds an approved active cell reach gMaxActive.
+Public Function ForwardCapBlock(ByVal s As Long, ByVal d As Long, ByVal k As Long) As Boolean
+    Dim n As Long
+    Dim d2 As Long
+    Dim j As Long
+
+    ForwardCapBlock = False
+    If Not gRuleOn(8) Then Exit Function
+    If Not gSlotActive(k) Then Exit Function
+    n = ActiveDatesBefore(s, d)
+    For d2 = d + 1 To gDateCount - 1
+        For j = 0 To gSlotCount - 1
+            If gSlotActive(j) Then
+                If gApproved(d2, j) Then
+                    If gGrid(d2, j) = s Then
+                        n = n + 1
+                        Exit For
+                    End If
+                End If
+            End If
+        Next j
+    Next d2
+    If n >= gMaxActive Then ForwardCapBlock = True
 End Function
 
 Public Function HasRule(ByVal ruleList As String, ByVal r As Long) As Boolean

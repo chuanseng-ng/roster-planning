@@ -93,7 +93,7 @@ Public Sub ReadSheetsToRaw()
     ReadTable "Holidays", 3, 2, 0, 0, gRawHolidays, gRawHolidaysRows
     ReadTable "LastYear", 4, 2, 0, 0, gRawLastYear, gRawLastYearRows
     ReadTable "Leave", 4, 2, 3, 0, gRawLeave, gRawLeaveRows
-    ReadTable "Settings", 2, 0, 0, 13, gRawSettings, gRawSettingsRows
+    ReadTable "Settings", 2, 0, 0, 15, gRawSettings, gRawSettingsRows
 End Sub
 
 ' ------------------------------------------------------------------
@@ -154,6 +154,9 @@ Public Sub BuildInputs()
     gRuleOn(5) = RuleSwitch(5)
     gRuleOn(6) = RuleSwitch(6)
     gRuleOn(7) = RuleSwitch(7)
+    gRuleOn(8) = RuleSwitch(8)
+    ok = FindSetting("Max active dates", v)
+    gMaxActive = CLng(Trim$(v))
     BuildSlots
 
     ' staff
@@ -480,7 +483,9 @@ Private Function GroupFromText(ByVal t As String) As Long
     Dim key As String
 
     key = Norm(t)
-    If key = Norm(GroupName(1)) Then
+    If Len(key) = 0 Then
+        GroupFromText = -1
+    ElseIf key = Norm(GroupName(1)) Then
         GroupFromText = 1
     Else
         GroupFromText = 0

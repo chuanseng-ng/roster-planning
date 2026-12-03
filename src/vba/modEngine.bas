@@ -37,6 +37,7 @@ Private mUnmetCode(0 To 3) As Long
 Private mNodes As Long
 Private mStop As Boolean
 Private mCut As Boolean
+Private mCoagActive As Long
 
 ' Sizes every result array for a fresh run and clears it.
 Public Sub NewResult()
@@ -192,22 +193,18 @@ Private Function HasSenior(ByVal g As Long) As Boolean
     Next k
 End Function
 
-Private Function HasCoag(ByVal g As Long) As Boolean
+' True when the date's coag requirement is already met: a special coag person is active,
+' or an approved special coag person holds a standby slot.
+Private Function HasCoag() As Boolean
     Dim k As Long
 
     HasCoag = False
+    If mCoagActive > 0 Then
+        HasCoag = True
+        Exit Function
+    End If
     For k = 0 To gSlotCount - 1
-        If IsActiveOf(k, g) Then
-            If mRow(k) >= 0 Then
-                If gCoag(mRow(k)) Then
-                    HasCoag = True
-                    Exit Function
-                End If
-            End If
-        End If
-    Next k
-    For k = 0 To gSlotCount - 1
-        If IsStandbyOf(k, g) Then
+        If Not gSlotActive(k) Then
             If mRow(k) >= 0 Then
                 If gApproved(mD, k) Then
                     If gCoag(mRow(k)) Then
@@ -220,10 +217,21 @@ Private Function HasCoag(ByVal g As Long) As Boolean
     Next k
 End Function
 
+' A special coag person may take an active slot only when none is active yet.
+Private Function CoagOk(ByVal s As Long, ByVal k As Long) As Boolean
+    CoagOk = True
+    If Not gRuleOn(2) Then Exit Function
+    If Not gSlotActive(k) Then Exit Function
+    If Not gCoag(s) Then Exit Function
+    CoagOk = (mCoagActive = 0)
+End Function
+
 Private Function IsFree(ByVal s As Long, ByVal k As Long) As Boolean
     IsFree = False
     If Not mUsed(s) Then
-        If mElig(s, k) Then IsFree = True
+        If mElig(s, k) Then
+            If CoagOk(s, k) Then IsFree = True
+        End If
     End If
 End Function
 
@@ -276,7 +284,7 @@ Private Sub LowerBound()
     Dim s As Long
     Dim g As Long
     Dim found As Boolean
-    Dim k1 As Long
+    Dim hasSby As Boolean
     Dim ok As Boolean
 
     nk = gSlotCount
@@ -333,14 +341,13 @@ Private Sub LowerBound()
                 End If
             End If
         ElseIf mStepKind(i) = ST_COAG Then
-            g = mStepArg(i)
-            If Not HasCoag(g) Then
+            If Not HasCoag() Then
                 found = False
                 For t = 0 To gStaffCount - 1
                     s = mOrder(t)
                     If gCoag(s) Then
                         For k = 0 To nk - 1
-                            If IsActiveOf(k, g) Then
+                            If gSlotActive(k) Then
                                 If mRow(k) = EMPTY_CELL Then
                                     If IsFree(s, k) Then found = True
                                 End If
@@ -349,30 +356,27 @@ Private Sub LowerBound()
                     End If
                 Next t
                 If Not found Then
-                    k1 = -1
+                    hasSby = False
+                    ok = False
                     For k = 0 To nk - 1
-                        If IsStandbyOf(k, g) Then
+                        If Not gSlotActive(k) Then
                             If mRow(k) = EMPTY_CELL Then
-                                k1 = k
-                                Exit For
+                                hasSby = True
+                                For t = 0 To gStaffCount - 1
+                                    s = mOrder(t)
+                                    If gCoag(s) Then
+                                        If IsFree(s, k) Then ok = True
+                                    End If
+                                Next t
                             End If
                         End If
                     Next k
-                    ok = False
-                    If k1 >= 0 Then
-                        For t = 0 To gStaffCount - 1
-                            s = mOrder(t)
-                            If gCoag(s) Then
-                                If IsFree(s, k1) Then ok = True
-                            End If
-                        Next t
-                    End If
                     If ok Then
                         pen = pen + 1
                     Else
                         pen = pen + 2
                         reqG = reqG + 1
-                        If k1 < 0 Then reqA = reqA + 1
+                        If Not hasSby Then reqA = reqA + 1
                     End If
                 End If
             End If
@@ -436,8 +440,10 @@ Private Sub Rec(ByVal i As Long)
             s = mOrder(t)
             If Not mUsed(s) Then
                 If mElig(s, x) Then
-                    TryPlace i, s, x, 0, 0, 0
-                    If mStop Then Exit Sub
+                    If CoagOk(s, x) Then
+                        TryPlace i, s, x, 0, 0, 0
+                        If mStop Then Exit Sub
+                    End If
                 End If
             End If
         Next t
@@ -457,8 +463,10 @@ Private Sub Rec(ByVal i As Long)
                     If IsActiveOf(k, g) Then
                         If mRow(k) = EMPTY_CELL Then
                             If mElig(s, k) Then
-                                TryPlace i, s, k, 0, 0, 0
-                                If mStop Then Exit Sub
+                                If CoagOk(s, k) Then
+                                    TryPlace i, s, k, 0, 0, 0
+                                    If mStop Then Exit Sub
+                                End If
                             End If
                         End If
                     End If
@@ -474,21 +482,38 @@ Private Sub Rec(ByVal i As Long)
         TryGap i, k, GAP_SENIOR, g
         Exit Sub
     End If
-    ' kind = ST_COAG
-    g = x
-    If HasCoag(g) Then
+    ' kind = ST_COAG: one step per date
+    If HasCoag() Then
         Rec i + 1
         Exit Sub
     End If
-    ' (a) active
+    ' (a) any active slot
     For t = 0 To gStaffCount - 1
         s = mOrder(t)
         If gCoag(s) And Not mUsed(s) Then
             For k = 0 To nk - 1
-                If IsActiveOf(k, g) Then
+                If gSlotActive(k) Then
                     If mRow(k) = EMPTY_CELL Then
                         If mElig(s, k) Then
-                            TryPlace i, s, k, 0, 0, 0
+                            If CoagOk(s, k) Then
+                                TryPlace i, s, k, 0, 0, 0
+                                If mStop Then Exit Sub
+                            End If
+                        End If
+                    End If
+                End If
+            Next k
+        End If
+    Next t
+    ' (b) fallback: any standby slot
+    For t = 0 To gStaffCount - 1
+        s = mOrder(t)
+        If gCoag(s) And Not mUsed(s) Then
+            For k = 0 To nk - 1
+                If Not gSlotActive(k) Then
+                    If mRow(k) = EMPTY_CELL Then
+                        If mElig(s, k) Then
+                            TryPlace i, s, k, 0, 0, 1
                             If mStop Then Exit Sub
                         End If
                     End If
@@ -496,36 +521,24 @@ Private Sub Rec(ByVal i As Long)
             Next k
         End If
     Next t
+    ' (c) unmet: first empty standby slot, else last empty active slot, else no slot
     k = -1
     For kk = 0 To nk - 1
-        If IsStandbyOf(kk, g) Then
+        If Not gSlotActive(kk) Then
             If mRow(kk) = EMPTY_CELL Then
                 k = kk
                 Exit For
             End If
         End If
     Next kk
-    ' (b) fallback
-    If k >= 0 Then
-        For t = 0 To gStaffCount - 1
-            s = mOrder(t)
-            If gCoag(s) And Not mUsed(s) Then
-                If mElig(s, k) Then
-                    TryPlace i, s, k, 0, 0, 1
-                    If mStop Then Exit Sub
-                End If
-            End If
-        Next t
-    End If
-    ' (c) unmet
     If k < 0 Then
         For kk = 0 To nk - 1
-            If IsActiveOf(kk, g) Then
+            If gSlotActive(kk) Then
                 If mRow(kk) = EMPTY_CELL Then k = kk
             End If
         Next kk
     End If
-    TryGap i, k, GAP_COAG, g
+    TryGap i, k, GAP_COAG, -1
 End Sub
 
 Private Sub TryPlace(ByVal i As Long, ByVal s As Long, ByVal k As Long, ByVal dl0 As Long, ByVal dl1 As Long, ByVal dl2 As Long)
@@ -550,6 +563,9 @@ Private Sub TryPlace(ByVal i As Long, ByVal s As Long, ByVal k As Long, ByVal dl
     End If
     mRow(k) = s
     mUsed(s) = True
+    If gSlotActive(k) Then
+        If gCoag(s) Then mCoagActive = mCoagActive + 1
+    End If
     o0 = mScore0
     o1 = mScore1
     o2 = mScore2
@@ -559,6 +575,9 @@ Private Sub TryPlace(ByVal i As Long, ByVal s As Long, ByVal k As Long, ByVal dl
     Rec i + 1
     mRow(k) = EMPTY_CELL
     mUsed(s) = False
+    If gSlotActive(k) Then
+        If gCoag(s) Then mCoagActive = mCoagActive - 1
+    End If
     mScore0 = o0
     mScore1 = o1
     mScore2 = o2
@@ -631,6 +650,7 @@ Public Sub SolveDate(ByVal d As Long)
     Dim s As Long
     Dim g As Long
     Dim u As Long
+    Dim anyActive As Boolean
 
     nk = gSlotCount
     ns = gStaffCount
@@ -656,17 +676,30 @@ Public Sub SolveDate(ByVal d As Long)
             ReDim mElig(0 To ns - 1, 0 To nk - 1)
             For s = 0 To ns - 1
                 For k = 0 To nk - 1
-                    If Len(modRules.WithoutRule(modRules.BlockingRules(s, d, k), 3)) = 0 Then
-                        mElig(s, k) = Not modRules.ForwardNightBlock(s, d, k)
-                    Else
-                        mElig(s, k) = False
+                    mElig(s, k) = False
+                    If Len(modRules.WithoutRule(modRules.WithoutRule(modRules.BlockingRules(s, d, k), 3), 2)) = 0 Then
+                        If Not modRules.ForwardNightBlock(s, d, k) Then
+                            If Not modRules.ForwardCapBlock(s, d, k) Then
+                                mElig(s, k) = True
+                            End If
+                        End If
                     End If
                 Next k
             Next s
         End If
     End If
 
-    ' steps: at most 4 senior/coag steps plus one per slot
+    ' Number of active cells that hold a special coag person (approved cells count).
+    mCoagActive = 0
+    For k = 0 To nk - 1
+        If mRow(k) >= 0 Then
+            If gSlotActive(k) Then
+                If gCoag(mRow(k)) Then mCoagActive = mCoagActive + 1
+            End If
+        End If
+    Next k
+
+    ' steps: at most 2 senior steps, 1 coag step, plus one per slot
     ReDim mStepKind(0 To nk + 4)
     ReDim mStepArg(0 To nk + 4)
     mStepCount = 0
@@ -677,13 +710,19 @@ Public Sub SolveDate(ByVal d As Long)
                 mStepArg(mStepCount) = g
                 mStepCount = mStepCount + 1
             End If
-            If gRuleOn(2) Then
-                mStepKind(mStepCount) = ST_COAG
-                mStepArg(mStepCount) = g
-                mStepCount = mStepCount + 1
-            End If
         End If
     Next g
+    anyActive = False
+    For k = 0 To nk - 1
+        If gSlotActive(k) Then anyActive = True
+    Next k
+    If anyActive Then
+        If gRuleOn(2) Then
+            mStepKind(mStepCount) = ST_COAG
+            mStepArg(mStepCount) = -1
+            mStepCount = mStepCount + 1
+        End If
+    End If
     For k = 0 To nk - 1
         If mRow(k) = EMPTY_CELL Then
             mStepKind(mStepCount) = ST_SLOT

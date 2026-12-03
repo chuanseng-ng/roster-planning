@@ -342,7 +342,7 @@ Private Sub WriteHeader(ByVal ws As Worksheet, ByVal headers As Variant)
     ws.Range(ws.Cells(1, 1), ws.Cells(1, n)).Font.Bold = True
 End Sub
 
-' Settings rows 2 to 13: key in column A, value in column B, both as text.
+' Settings rows 2 to 15: key in column A, value in column B, both as text.
 Private Sub LoadSettings(ByVal ws As Worksheet, ByVal csvPath As String)
     Dim csvRows() As String
     Dim colCount As Long
@@ -351,17 +351,17 @@ Private Sub LoadSettings(ByVal ws As Worksheet, ByVal csvPath As String)
     Dim block() As Variant
 
     rowCount = ReadCsv(csvPath, csvRows, colCount)
-    If rowCount <> 13 Then
-        Err.Raise vbObjectError + 514, APP_TITLE, "settings.csv should hold a header and 12 keys but holds " & CStr(rowCount) & " lines."
+    If rowCount <> 15 Then
+        Err.Raise vbObjectError + 514, APP_TITLE, "settings.csv should hold a header and 14 keys but holds " & CStr(rowCount) & " lines."
     End If
     ws.Columns(1).NumberFormat = "@"
     ws.Columns(2).NumberFormat = "@"
-    ReDim block(1 To 12, 1 To 2)
-    For r = 1 To 12
+    ReDim block(1 To 14, 1 To 2)
+    For r = 1 To 14
         block(r, 1) = csvRows(r + 1, 1)
         block(r, 2) = csvRows(r + 1, 2)
     Next r
-    ws.Range(ws.Cells(2, 1), ws.Cells(13, 2)).Value2 = block
+    ws.Range(ws.Cells(2, 1), ws.Cells(15, 2)).Value2 = block
 End Sub
 
 ' Loads a CSV that has a header line into the sheet from row 2.

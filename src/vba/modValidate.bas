@@ -112,13 +112,15 @@ Public Function ValidateRaw() As String
     Dim fromOk As Boolean
     Dim toOk As Boolean
     Dim n As Long
+    Dim capOk As Boolean
+    Dim ci As Long
 
     msgs = ""
 
     ' Settings
     yearOk = False
     yearVal = 0
-    For i = 0 To 11
+    For i = 0 To 13
         key = SettingsKey(i)
         If Not FindSetting(key, v) Then
             AddMsg msgs, "Settings: missing key " & key
@@ -133,6 +135,20 @@ Public Function ValidateRaw() As String
             t = Trim$(v)
             If Not (Len(t) = 1 And InStr(1, "0123456789", t, vbBinaryCompare) >= 1) Then
                 AddMsg msgs, "Settings: " & key & " must be a whole number from 0 to 9"
+            End If
+        ElseIf i = 13 Then
+            t = Trim$(v)
+            capOk = (Len(t) >= 1 And Len(t) <= 2)
+            If capOk Then
+                For ci = 1 To Len(t)
+                    If InStr(1, "0123456789", Mid$(t, ci, 1), vbBinaryCompare) < 1 Then capOk = False
+                Next ci
+            End If
+            If capOk Then
+                If CLng(t) < 1 Then capOk = False
+            End If
+            If Not capOk Then
+                AddMsg msgs, "Settings: Max active dates must be a whole number from 1 to 99"
             End If
         Else
             If StrComp(Norm(v), "Y", vbBinaryCompare) <> 0 And StrComp(Norm(v), "N", vbBinaryCompare) <> 0 Then
