@@ -89,11 +89,11 @@ Private Sub ReadTable(ByVal sheetName As String, ByVal width As Long, ByVal date
 End Sub
 
 Public Sub ReadSheetsToRaw()
-    ReadTable "Staff", 4, 0, 0, 0, gRawStaff, gRawStaffRows
+    ReadTable "Staff", 8, 0, 0, 0, gRawStaff, gRawStaffRows
     ReadTable "Holidays", 3, 2, 0, 0, gRawHolidays, gRawHolidaysRows
     ReadTable "LastYear", 4, 2, 0, 0, gRawLastYear, gRawLastYearRows
     ReadTable "Leave", 4, 2, 3, 0, gRawLeave, gRawLeaveRows
-    ReadTable "Settings", 2, 0, 0, 15, gRawSettings, gRawSettingsRows
+    ReadTable "Settings", 2, 0, 0, 17, gRawSettings, gRawSettingsRows
 End Sub
 
 ' ------------------------------------------------------------------
@@ -115,6 +115,31 @@ Private Function PieceMask(ByVal word As String) As Long
     Else
         PieceMask = 0
     End If
+End Function
+
+' Bit mask of a weekday word (short or full name, after Norm), or 0. Monday = 1 ... Sunday = 64.
+Private Function WeekdayWordMask(ByVal word As String) As Long
+    Dim w As String
+
+    w = Norm(word)
+    Select Case w
+        Case "MON", "MONDAY"
+            WeekdayWordMask = 1
+        Case "TUE", "TUESDAY"
+            WeekdayWordMask = 2
+        Case "WED", "WEDNESDAY"
+            WeekdayWordMask = 4
+        Case "THU", "THURSDAY"
+            WeekdayWordMask = 8
+        Case "FRI", "FRIDAY"
+            WeekdayWordMask = 16
+        Case "SAT", "SATURDAY"
+            WeekdayWordMask = 32
+        Case "SUN", "SUNDAY"
+            WeekdayWordMask = 64
+        Case Else
+            WeekdayWordMask = 0
+    End Select
 End Function
 
 ' Port of inputs.build_inputs. The raw tables must have passed ValidateRaw.
@@ -139,6 +164,11 @@ Public Sub BuildInputs()
     Dim holName As String
     Dim fromSerial As Long
     Dim toSerial As Long
+    Dim wmask As Long
+    Dim nh As Boolean
+    Dim hp() As String
+    Dim q As Long
+    Dim pn As String
 
     ' settings
     ok = FindSetting("Year", v)
@@ -155,6 +185,8 @@ Public Sub BuildInputs()
     gRuleOn(6) = RuleSwitch(6)
     gRuleOn(7) = RuleSwitch(7)
     gRuleOn(8) = RuleSwitch(8)
+    gRuleOn(9) = RuleSwitch(9)
+    gRuleOn(10) = RuleSwitch(10)
     ok = FindSetting("Max active dates", v)
     gMaxActive = CLng(Trim$(v))
     BuildSlots
@@ -166,11 +198,17 @@ Public Sub BuildInputs()
         ReDim gSenior(0 To gStaffCount - 1)
         ReDim gCoag(0 To gStaffCount - 1)
         ReDim gCannot(0 To gStaffCount - 1)
+        ReDim gTwoNights(0 To gStaffCount - 1)
+        ReDim gAltNights(0 To gStaffCount - 1)
+        ReDim gNoWeekday(0 To gStaffCount - 1)
     Else
         Erase gStaff
         Erase gSenior
         Erase gCoag
         Erase gCannot
+        Erase gTwoNights
+        Erase gAltNights
+        Erase gNoWeekday
     End If
     For r = 1 To gRawStaffRows
         s = r - 1
@@ -193,6 +231,16 @@ Public Sub BuildInputs()
             Next p
         End If
         gCannot(s) = mask
+        gTwoNights(s) = (gRuleOn(7) And Norm(gRawStaff(r, 5)) = "Y")
+        gAltNights(s) = (gRuleOn(7) And Norm(gRawStaff(r, 6)) = "Y")
+        wmask = 0
+        If gRuleOn(9) Then
+            pieces = Split(gRawStaff(r, 7), ",")
+            For p = LBound(pieces) To UBound(pieces)
+                wmask = wmask Or WeekdayWordMask(pieces(p))
+            Next p
+        End If
+        gNoWeekday(s) = wmask
     Next r
 
     ' holidays sorted ascending by serial (insertion sort, stable)
@@ -222,13 +270,15 @@ Public Sub BuildInputs()
         gHoliday(pos) = Trim$(gRawHolidays(r, 1))
     Next r
 
-    ' exempt and leave
+    ' exempt, leave and holiday opt-outs
     If gStaffCount > 0 And gDateCount > 0 Then
         ReDim gExempt(0 To gStaffCount - 1, 0 To gDateCount - 1)
         ReDim gLeave(0 To gStaffCount - 1, 0 To gDateCount - 1)
+        ReDim gNoHoliday(0 To gStaffCount - 1, 0 To gDateCount - 1)
     Else
         Erase gExempt
         Erase gLeave
+        Erase gNoHoliday
     End If
     For s = 0 To gStaffCount - 1
         keyS = Norm(gStaff(s))
@@ -256,8 +306,19 @@ Public Sub BuildInputs()
                     End If
                 Next i
             End If
+            nh = False
+            If gRuleOn(10) Then
+                hp = Split(gRawStaff(s + 1, 8), ",")
+                For q = LBound(hp) To UBound(hp)
+                    pn = Norm(hp(q))
+                    If pn <> "" Then
+                        If pn = holName Then nh = True
+                    End If
+                Next q
+            End If
             gExempt(s, d) = ex
             gLeave(s, d) = lv
+            gNoHoliday(s, d) = nh
         Next d
     Next s
 End Sub

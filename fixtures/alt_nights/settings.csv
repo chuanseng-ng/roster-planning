@@ -1,0 +1,17 @@
+Key,Value
+Year,2027
+Count Day,1
+Count Evening,0
+Count Night,1
+Count Standby D/E,0
+Count Standby N,0
+Rule 1,N
+Rule 2,N
+Rule 4,Y
+Rule 5,Y
+Rule 6,Y
+Rule 7,Y
+Rule 8,Y
+Max active dates,3
+Rule 9,Y
+Rule 10,Y

@@ -4,29 +4,52 @@ Option Explicit
 ' Approvals of GAP cells. Port of ops.approval_broken_rules and ops.apply_approval,
 ' plus the Review-sheet driven macro DoApplyApprovals.
 
-' Sets flags(1 To 8) for every rule number in the comma-separated list.
+' The rule number held by one list entry: 1 to 10 for a whole number of one or two digits,
+' else 0. "10" is the number ten, never rule 1 followed by 0.
+Private Function RuleOfEntry(ByVal entry As String) As Long
+    Dim p As String
+    Dim i As Long
+    Dim ok As Boolean
+    Dim n As Long
+    Dim ch As Long
+
+    RuleOfEntry = 0
+    p = Trim$(entry)
+    If Len(p) < 1 Then Exit Function
+    If Len(p) > 2 Then Exit Function
+    ok = True
+    For i = 1 To Len(p)
+        ch = AscW(Mid$(p, i, 1))
+        If ch < 48 Or ch > 57 Then ok = False
+    Next i
+    If Not ok Then Exit Function
+    n = CLng(p)
+    If n < 1 Then Exit Function
+    If n > 10 Then Exit Function
+    RuleOfEntry = n
+End Function
+
+' Sets flags(1 To 10) for every rule number in the comma-separated list.
 Private Sub FlagsFromList(ByVal ruleList As String, ByRef flags() As Boolean)
     Dim parts() As String
     Dim i As Long
-    Dim p As String
+    Dim r As Long
 
     If Len(ruleList) = 0 Then Exit Sub
     parts = Split(ruleList, ",")
     For i = 0 To UBound(parts)
-        p = Trim$(parts(i))
-        If Len(p) = 1 Then
-            If InStr(1, "12345678", p, vbBinaryCompare) > 0 Then flags(CLng(p)) = True
-        End If
+        r = RuleOfEntry(parts(i))
+        If r >= 1 Then flags(r) = True
     Next i
 End Sub
 
-' Comma-separated ascending list of the set flags.
+' Comma-separated list of the set flags, in ascending numeric order (... 8, 9, 10).
 Private Function ListFromFlags(ByRef flags() As Boolean) As String
     Dim r As Long
     Dim out As String
 
     out = ""
-    For r = 1 To 8
+    For r = 1 To 10
         If flags(r) Then
             If Len(out) = 0 Then
                 out = CStr(r)
@@ -40,11 +63,15 @@ End Function
 
 ' Python approval_broken_rules: rules that staff s taking slot k on date d would break.
 Public Function ApprovalBrokenRules(ByVal d As Long, ByVal k As Long, ByVal s As Long) As String
-    Dim flags(1 To 8) As Boolean
+    Dim flags(1 To 10) As Boolean
     Dim blk As String
     Dim parts() As String
     Dim i As Long
     Dim r As Long
+    Dim x As Long
+    Dim j As Long
+    Dim saved() As Long
+    Dim fwd As Boolean
 
     blk = modRules.BlockingRules(s, d, k)
     If Len(blk) > 0 Then
@@ -53,12 +80,32 @@ Public Function ApprovalBrokenRules(ByVal d As Long, ByVal k As Long, ByVal s As
             r = CLng(parts(i))
             If r <> 3 Then
                 If r >= 1 Then
-                    If r <= 8 Then flags(r) = True
+                    If r <= 10 Then flags(r) = True
                 End If
             End If
         Next i
     End If
-    If modRules.ForwardNightBlock(s, d, k) Then flags(7) = True
+    ' Forward night check with the later cells that are not approved treated as empty (they
+    ' will be regenerated). The affected cells are saved, blanked and restored; there is no
+    ' exit between the blanking and the restore.
+    ReDim saved(0 To gDateCount - 1, 0 To gSlotCount - 1)
+    For x = 0 To gDateCount - 1
+        For j = 0 To gSlotCount - 1
+            saved(x, j) = gGrid(x, j)
+        Next j
+    Next x
+    For x = d + 1 To gDateCount - 1
+        For j = 0 To gSlotCount - 1
+            If Not gApproved(x, j) Then gGrid(x, j) = EMPTY_CELL
+        Next j
+    Next x
+    fwd = modRules.ForwardNightBlock(s, d, k)
+    For x = 0 To gDateCount - 1
+        For j = 0 To gSlotCount - 1
+            gGrid(x, j) = saved(x, j)
+        Next j
+    Next x
+    If fwd Then flags(7) = True
     If modRules.ForwardCapBlock(s, d, k) Then flags(8) = True
     If gGrid(d, k) = GAP_SENIOR Then
         If Not gSenior(s) Then flags(1) = True
@@ -79,8 +126,8 @@ Public Function ApplyApprovalCore(ByVal d As Long, ByVal k As Long, ByVal s As L
     Dim rules As String
     Dim blk As String
     Dim parts() As String
-    Dim have(1 To 8) As Boolean
-    Dim extra(1 To 8) As Boolean
+    Dim have(1 To 10) As Boolean
+    Dim extra(1 To 10) As Boolean
     Dim extraCount As Long
     Dim extraText As String
     Dim r As Long
@@ -123,7 +170,7 @@ Public Function ApplyApprovalCore(ByVal d As Long, ByVal k As Long, ByVal s As L
 
     For a = 0 To gApprCount - 1
         If gApprD(a) > d Then
-            For i = 1 To 8
+            For i = 1 To 10
                 have(i) = False
                 extra(i) = False
             Next i
@@ -136,7 +183,7 @@ Public Function ApplyApprovalCore(ByVal d As Long, ByVal k As Long, ByVal s As L
                     r = CLng(parts(i))
                     If r <> 3 Then
                         If r >= 1 Then
-                            If r <= 8 Then
+                            If r <= 10 Then
                                 If Not have(r) Then
                                     If Not extra(r) Then
                                         extra(r) = True
@@ -150,7 +197,7 @@ Public Function ApplyApprovalCore(ByVal d As Long, ByVal k As Long, ByVal s As L
             End If
             If extraCount > 0 Then
                 extraText = ""
-                For r = 1 To 8
+                For r = 1 To 10
                     If extra(r) Then
                         have(r) = True
                         If Len(extraText) > 0 Then extraText = extraText & ", "

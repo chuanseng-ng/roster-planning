@@ -45,11 +45,15 @@ def _why(rule, slot):
         return "rest after night"
     if rule == 8:
         return "yearly cap reached"
+    if rule == 9:
+        return "opted out of weekday"
+    if rule == 10:
+        return "opted out of holiday"
     return "second special coag"
 
 
 # The reason text names the first blocking rule in this order, not the ascending one.
-REASON_PRIORITY = [3, 4, 5, 6, 7, 8, 2]
+REASON_PRIORITY = [3, 4, 5, 6, 7, 8, 9, 10, 2]
 
 
 def _first_by_priority(rules):
@@ -71,7 +75,11 @@ def _cand_text(rule):
         return "rule 6 cannot do"
     if rule == 7:
         return "rule 7 rest after night"
-    return "rule 8 yearly cap"
+    if rule == 8:
+        return "rule 8 yearly cap"
+    if rule == 9:
+        return "rule 9 weekday opt-out"
+    return "rule 10 holiday opt-out"
 
 
 def _gap_row(inp, res, d, k):

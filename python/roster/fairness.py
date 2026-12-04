@@ -1,13 +1,19 @@
-from roster.model import M_ALL, norm
+from roster.model import M_ALL, norm, weekday_of
 
 
 def eligible_dates(inp):
-    """Per staff: number of dates that are not exempt and not full-day leave."""
+    """Per staff: number of dates that are not exempt, not full-day leave and not opted out
+    (weekday or holiday)."""
     out = []
     for s in range(len(inp.staff)):
         n = 0
         for d in range(len(inp.dates)):
-            if not inp.exempt[s][d] and (inp.leave[s][d] & M_ALL) == 0:
+            ok = not inp.exempt[s][d] and (inp.leave[s][d] & M_ALL) == 0
+            if ((inp.no_weekday[s] >> weekday_of(inp.dates[d])) & 1) == 1:
+                ok = False
+            if inp.no_holiday[s][d]:
+                ok = False
+            if ok:
                 n += 1
         out.append(n)
     return out

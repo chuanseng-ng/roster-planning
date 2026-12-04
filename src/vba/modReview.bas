@@ -39,12 +39,16 @@ Private Function WhyText(ByVal rule As Long, ByVal k As Long) As String
         WhyText = "rest after night"
     ElseIf rule = 8 Then
         WhyText = "yearly cap reached"
+    ElseIf rule = 9 Then
+        WhyText = "opted out of weekday"
+    ElseIf rule = 10 Then
+        WhyText = "opted out of holiday"
     Else
         WhyText = "second special coag"
     End If
 End Function
 
-' Python _first_by_priority: the first blocking rule in the order 3, 4, 5, 6, 7, 8, 2.
+' Python _first_by_priority: the first blocking rule in the order 3, 4, 5, 6, 7, 8, 9, 10, 2.
 ' rules is the non-empty comma-separated list.
 Private Function FirstByPriority(ByVal rules As String) As Long
     Dim parts() As String
@@ -61,6 +65,10 @@ Private Function FirstByPriority(ByVal rules As String) As Long
         FirstByPriority = 7
     ElseIf HasRule(rules, 8) Then
         FirstByPriority = 8
+    ElseIf HasRule(rules, 9) Then
+        FirstByPriority = 9
+    ElseIf HasRule(rules, 10) Then
+        FirstByPriority = 10
     ElseIf HasRule(rules, 2) Then
         FirstByPriority = 2
     Else
@@ -81,8 +89,12 @@ Private Function CandText(ByVal rule As Long) As String
         CandText = "rule 6 cannot do"
     ElseIf rule = 7 Then
         CandText = "rule 7 rest after night"
-    Else
+    ElseIf rule = 8 Then
         CandText = "rule 8 yearly cap"
+    ElseIf rule = 9 Then
+        CandText = "rule 9 weekday opt-out"
+    Else
+        CandText = "rule 10 holiday opt-out"
     End If
 End Function
 

@@ -119,16 +119,26 @@ def test_backtracking_undoes_first_senior():
 
 
 def test_rest_after_night():
-    staff = [("A1", "SC"), ("A2", "S")] + [("B%d" % i, "") for i in range(1, 9)]
+    # old: staff A1, A2 + B1..B8; A2 (night on day 0) took Night 1 again on day 1.
+    # new: a night holder has no active slot the next day, so a third senior A3 is added to
+    # keep a senior for each group on day 1.
+    # Day 0: order A1, A2, A3, B1..B8. Senior step Day+evening: A1 -> Day 1; senior step Night:
+    # A2 -> Night 1; coag step skipped (A1 is special coag and active). Slots: Day 2 A3, Evening B1,
+    # Night 2 B2, Standby D/E B3, Standby N B4.
+    # Day 1: active/eligible 1/2 for A1, A2, A3, B1, B2; standby B3, B4 -> order B5, B6, B7, B8,
+    # B3, B4, A1, A2, A3, B1, B2. A2 and B2 (nights on day 0) are blocked from every active slot.
+    # Senior step Day+evening: A1 -> Day 1; senior step Night: A2 blocked, A3 -> Night 1; then
+    # Day 2 B5, Evening B6, Night 2 B7, Standby D/E B8, Standby N B3.
+    staff = [("A1", "SC"), ("A2", "S"), ("A3", "S")] + [("B%d" % i, "") for i in range(1, 9)]
     inp = make_inputs(staff, ["2027-02-06", "2027-02-07"])
     res = solved(inp)
-    assert names(inp, res, 0) == ["A1", "B1", "B2", "A2", "B3", "B4", "B5"]
-    assert names(inp, res, 1) == ["A1", "B6", "B7", "A2", "B8", "B4", "B5"]
+    assert names(inp, res, 0) == ["A1", "A3", "B1", "A2", "B2", "B3", "B4"]
+    assert names(inp, res, 1) == ["A1", "B5", "B6", "A3", "B7", "B8", "B3"]
     for k in (3, 4):
         s = res.grid[0][k]
         for j, slot in enumerate(inp.slots):
             if res.grid[1][j] == s:
-                assert slot.kind in (model.NIGHT, model.SBY_N)
+                assert not slot.active
 
 
 def test_rule_switches():
@@ -372,3 +382,120 @@ def test_forward_cap_block_keeps_an_earlier_date_free_for_an_approved_later_one(
     solve_year(inp, res, 0)
     assert names(inp, res, 0) == ["P1", "P2", "P3"]
     assert names(inp, res, 1) == ["P0", "P4", "GAP"]
+
+
+# --- night patterns and opt-outs ---------------------------------------------------------
+
+def test_two_nights_person_pairs_nights_then_rests_two_days():
+    # Rule 1 and 2 off, counts (0, 0, 1, 0, 0): one Night slot only. T may work two nights in a row
+    # and then rests two days; the others share the remaining nights.
+    # Order day 0: P0..P3 (ratios 0): P0 -> Night. Day 1: P1, P2, P3 (0/4) before P0 (1/4), but
+    # we want the T pair: with P0 flagged T and everybody else blocked, P0 repeats.
+    staff = [("P0", "T"), ("P1", "n"), ("P2", "n")]
+    dates = ["2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13", "2027-02-14"]
+    inp = make_inputs(staff, dates, counts=(0, 0, 1, 0, 0), rules_off=(1, 2, 8))
+    res = solved(inp)
+    # only P0 can do nights: day 0 night, day 1 night (second of the pair), days 2 and 3 are
+    # rest days (GAP), day 4 a new night would be a second block: not allowed without A.
+    assert [names(inp, res, d) for d in range(5)] == [["P0"], ["P0"], ["GAP"], ["GAP"], ["GAP"]]
+    inp = make_inputs(staff, dates, counts=(0, 0, 1, 0, 0), rules_off=(1, 2, 8))
+    inp.alt_nights[0] = True
+    res = solved(inp)
+    assert [names(inp, res, d) for d in range(5)] == [["P0"], ["P0"], ["GAP"], ["GAP"], ["P0"]]
+    inp = make_inputs([("P0", ""), ("P1", "n"), ("P2", "n")], dates, counts=(0, 0, 1, 0, 0),
+                      rules_off=(1, 2, 8))
+    res = solved(inp)
+    assert [names(inp, res, d) for d in range(5)] == [["P0"], ["GAP"], ["GAP"], ["GAP"], ["GAP"]]
+
+
+def test_weekday_opt_out_keeps_a_person_out_of_active_slots_but_allows_standby():
+    # 2027-02-05 Friday, 02-06 Saturday. Counts (1, 0, 0, 1, 0): Day and Standby D/E.
+    # Order date 0: P0, P1. P0 opted out of Friday: P1 -> Day, P0 -> Standby D/E.
+    staff = [("P0", ""), ("P1", "")]
+    inp = make_inputs(staff, ["2027-02-05", "2027-02-06"], counts=(1, 0, 0, 1, 0), rules_off=(1, 2),
+                      no_weekday=[("P0", 1 << 4)])
+    res = solved(inp)
+    assert names(inp, res, 0) == ["P1", "P0"]
+    # eligible: P0 1 (Saturday only), P1 2. Date 1: P0 ratio 0/1, P1 1/2 -> P0 -> Day.
+    assert res.eligible == [1, 2]
+    assert names(inp, res, 1) == ["P0", "P1"]
+
+
+def test_holiday_opt_out_keeps_a_person_out_of_active_slots():
+    staff = [("P0", ""), ("P1", "")]
+    inp = make_inputs(staff, ["2027-02-05", "2027-02-06"], counts=(1, 0, 0, 1, 0), rules_off=(1, 2),
+                      no_holiday=[("P0", 0)])
+    res = solved(inp)
+    assert names(inp, res, 0) == ["P1", "P0"]
+    assert res.eligible == [1, 2]
+
+
+def test_forward_night_block_in_the_search():
+    # Counts (1, 0, 1, 0, 0): Day and Night. P0 (cannot do Day, so only a Night is possible on
+    # day 0) is approved in Day on day 1, so a night on day 0 would break rule 7 for that cell.
+    # Order P0..P4: Day -> P1 (P0 cannot), Night -> P2 (P0 forward-blocked).
+    staff = [("P0", "d"), ("P1", ""), ("P2", ""), ("P3", ""), ("P4", "")]
+    inp = make_inputs(staff, ["2027-02-10", "2027-02-11"], counts=(1, 0, 1, 0, 0), rules_off=(1, 2))
+    res = new_result(inp)
+    res.grid[1][0] = 0
+    res.approved[1][0] = True
+    solve_year(inp, res, 0)
+    assert names(inp, res, 0) == ["P1", "P2"]
+    assert names(inp, res, 1) == ["P0", "P3"]
+    # With rule 7 off P0 takes the night.
+    inp = make_inputs(staff, ["2027-02-10", "2027-02-11"], counts=(1, 0, 1, 0, 0),
+                      rules_off=(1, 2, 7))
+    res = new_result(inp)
+    res.grid[1][0] = 0
+    res.approved[1][0] = True
+    solve_year(inp, res, 0)
+    assert names(inp, res, 0) == ["P1", "P0"]
+
+
+def test_early_stop_matches_exhaustive_search_with_options_random(monkeypatch):
+    rng = random.Random(20261203)
+    checked = 0
+    options_seen = 0
+    base = ["2027-02-%02d" % day for day in range(8, 15)]
+    for _ in range(300):
+        n = rng.randint(4, 7)
+        staff = []
+        for i in range(n):
+            flags = "".join(f for f in "SCdenTA" if rng.random() < (0.3 if f in "TA" else 0.22))
+            staff.append(("P%d" % i, flags))
+        counts = tuple(rng.choice([0, 1, 1, 2]) for _ in range(5))
+        nd = rng.randint(1, 5)
+        start = rng.randint(0, 2)
+        step = []
+        idx = start
+        for _ in range(nd):
+            step.append(idx)
+            idx += 1 if rng.random() < 0.8 else 2
+        dates = []
+        for i in step:
+            dates.append(base[i] if i < len(base) else "2027-02-%02d" % (8 + i))
+        exempt = [(nm, d) for nm, _ in staff for d in range(nd) if rng.random() < 0.1]
+        leave = [(nm, d, rng.choice([1, 2, 4, 8, 3])) for nm, _ in staff for d in range(nd)
+                 if rng.random() < 0.1]
+        no_weekday = [(nm, rng.randint(1, 127)) for nm, _ in staff if rng.random() < 0.2]
+        no_holiday = [(nm, d) for nm, _ in staff for d in range(nd) if rng.random() < 0.1]
+        max_active = rng.choice([1, 2, 3, 99])
+        rules_off = []
+        for r in (2, 8, 9, 10):
+            if rng.random() < 0.15:
+                rules_off.append(r)
+        inp = make_inputs(staff, dates, counts=counts, exempt=exempt, leave=leave,
+                          max_active=max_active, rules_off=tuple(rules_off),
+                          no_weekday=no_weekday, no_holiday=no_holiday)
+        res = solved(inp)
+        ex = solved_exhaustive(inp, monkeypatch)
+        if any(ex.cut_short):
+            continue
+        checked += 1
+        assert res.grid == ex.grid and res.unmet == ex.unmet and res.nodes <= ex.nodes, (
+            staff, dates, counts, exempt, leave, no_weekday, no_holiday, max_active, rules_off)
+        if any(inp.two_nights) or any(inp.alt_nights) or any(inp.no_weekday) \
+                or any(any(row) for row in inp.no_holiday):
+            options_seen += 1
+    assert checked >= 250
+    assert options_seen >= 200

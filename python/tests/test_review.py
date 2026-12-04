@@ -342,3 +342,88 @@ def test_check_rules_message_order_group_rules_then_date_rule():
     assert check_rules(inp, res, []) == ["2027-01-01 Day + evening: rule 1 not met",
                                          "2027-01-01 Night: rule 1 not met",
                                          "2027-01-01: rule 2 not met"]
+
+
+# --- rules 7 (rewritten), 9 and 10 in the review and the checker -------------------------
+
+def test_review_rule_9_reason_and_candidate_label():
+    # 2027-02-05 is a Friday (bit 4). X is in Day, Y opted out of Fridays, Z is free.
+    inp = make_inputs([("X", ""), ("Y", ""), ("Z", "")], ["2027-02-05"], counts=(1, 1, 0, 0, 0),
+                      rules_off=(1, 2), no_weekday=[("Y", 1 << 4)])
+    res = new_result(inp)
+    res.grid[0] = [0, GAP]
+    assert build_review(inp, res) == [
+        ReviewRow(to_serial("2027-02-05"), "Day + evening", "Evening", "No eligible staff",
+                  "X: already rostered; Y: opted out of weekday; Z: not placed",
+                  "Y (rule 9 weekday opt-out)")]
+
+
+def test_review_rule_10_reason_and_candidate_label():
+    inp = make_inputs([("X", ""), ("Y", ""), ("Z", "")], ["2027-02-05"], counts=(1, 1, 0, 0, 0),
+                      rules_off=(1, 2), no_holiday=[("Y", 0)])
+    res = new_result(inp)
+    res.grid[0] = [0, GAP]
+    assert build_review(inp, res) == [
+        ReviewRow(to_serial("2027-02-05"), "Day + evening", "Evening", "No eligible staff",
+                  "X: already rostered; Y: opted out of holiday; Z: not placed",
+                  "Y (rule 10 holiday opt-out)")]
+
+
+def test_review_rule_7_text_and_label_stay():
+    inp = make_inputs([("X", ""), ("Y", "")], ["2027-02-05", "2027-02-06"], counts=(0, 0, 1, 0, 0),
+                      rules_off=(1, 2))
+    res = new_result(inp)
+    res.grid[0] = [0]
+    res.grid[1] = [GAP]
+    assert build_review(inp, res) == [
+        ReviewRow(to_serial("2027-02-06"), "Night", "Night", "No eligible staff",
+                  "X: rest after night; Y: not placed", "X (rule 7 rest after night)")]
+
+
+def test_review_reason_priority_order_is_3_4_5_6_7_8_9_10_2():
+    from roster import review
+    assert review.REASON_PRIORITY == [3, 4, 5, 6, 7, 8, 9, 10, 2]
+    inp = make_inputs([("X", ""), ("Y", "d")], ["2027-02-05"], counts=(1, 1, 0, 0, 0),
+                      rules_off=(1, 2), no_weekday=[("Y", 1 << 4)], no_holiday=[("Y", 0)])
+    res = new_result(inp)
+    res.grid[0] = [0, GAP]
+    rows = build_review(inp, res)
+    # On the Evening slot Y breaks rules 9 and 10 only (Cannot do Day does not apply): the reason
+    # names 9 (before 10), and two rules make Y no candidate.
+    assert rows[0].reason == "X: already rostered; Y: opted out of weekday"
+    assert rows[0].candidates == ""
+
+
+def test_check_rules_reports_rules_9_and_10_and_approvals_excuse_them():
+    inp = make_inputs([("X", ""), ("Y", "")], ["2027-02-05", "2027-02-06"], counts=(1, 0, 0, 1, 0),
+                      rules_off=(1, 2), no_weekday=[("X", 1 << 4)], no_holiday=[("X", 1)])
+    res = new_result(inp)
+    res.grid[0] = [0, 1]
+    res.grid[1] = [0, 1]
+    assert check_rules(inp, res, []) == ["2027-02-05 Day: X breaks rule 9",
+                                         "2027-02-06 Day: X breaks rule 10"]
+    assert check_rules(inp, res, [Approval(0, 0, 0, [9])]) == ["2027-02-06 Day: X breaks rule 10"]
+    assert check_rules(inp, res, [Approval(1, 0, 0, [10]), Approval(0, 0, 0, [9])]) == []
+    inp.settings.rules[9] = False
+    inp.no_weekday = [0, 0]
+    assert check_rules(inp, res, []) == ["2027-02-06 Day: X breaks rule 10"]
+
+
+def test_check_rule_7_new_cases():
+    # Two nights in a row without the option: the second night is a rule 7 finding.
+    inp = make_inputs([("X", ""), ("Y", "T")], ["2027-02-06", "2027-02-07"], counts=(0, 0, 1, 0, 0),
+                      rules_off=(1, 2))
+    res = new_result(inp)
+    res.grid[0] = [0]
+    res.grid[1] = [0]
+    assert check_rules(inp, res, []) == ["2027-02-07 Night: X breaks rule 7"]
+    res.grid[0] = [1]
+    res.grid[1] = [1]
+    assert check_rules(inp, res, []) == []
+    # Standby is never a finding.
+    inp = make_inputs([("X", "")], ["2027-02-06", "2027-02-07"], counts=(0, 0, 1, 0, 1),
+                      rules_off=(1, 2))
+    res = new_result(inp)
+    res.grid[0] = [0, GAP]
+    res.grid[1] = [GAP, 0]
+    assert check_rules(inp, res, []) == []

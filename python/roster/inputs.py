@@ -14,6 +14,19 @@ def piece_mask(word):
         return M_ALL
     return 0
 
+WEEKDAY_FULL = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
+WEEKDAY_PREFIXES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+
+
+def weekday_bit(word):
+    """Bit mask of a weekday word (short or full name, after norm), or 0."""
+    w = norm(word)
+    for i in range(7):
+        if w == WEEKDAY_PREFIXES[i] or w == WEEKDAY_FULL[i]:
+            return 1 << i
+    return 0
+
+
 def index_of(names, text):
     for i in range(len(names)):
         if names[i] == text:
@@ -26,7 +39,7 @@ def build_inputs(raw):
     for key in SETTINGS_KEYS[1:6]:
         counts.append(int(find_setting(raw, key).strip(' ')))
     rules = {}
-    for r in (1, 2, 4, 5, 6, 7, 8):
+    for r in (1, 2, 4, 5, 6, 7, 8, 9, 10):
         rules[r] = norm(find_setting(raw, "Rule " + str(r))) == "Y"
     max_active = int(find_setting(raw, "Max active dates").strip(' '))
     settings = Settings(year, counts, rules, max_active)
@@ -36,6 +49,10 @@ def build_inputs(raw):
     senior = []
     coag = []
     cannot = []
+    two_nights = []
+    alt_nights = []
+    no_weekday = []
+    listed = []                  # per staff: normalised holiday names from Not on holidays
     for row in raw.staff:
         names.append(row[0].strip(' '))
         keys.append(norm(row[0]))
@@ -52,6 +69,19 @@ def build_inputs(raw):
                 if w == "DAY" or w == "EVENING" or w == "NIGHT":
                     mask |= piece_mask(w)
         cannot.append(mask)
+        two_nights.append(rules[7] and norm(row[4]) == "Y")
+        alt_nights.append(rules[7] and norm(row[5]) == "Y")
+        wmask = 0
+        if rules[9]:
+            for piece in row[6].split(","):
+                wmask |= weekday_bit(piece)
+        no_weekday.append(wmask)
+        names_row = []
+        if rules[10]:
+            for piece in row[7].split(","):
+                if norm(piece) != "":
+                    names_row.append(norm(piece))
+        listed.append(names_row)
 
     # holidays sorted ascending by serial (insertion sort, stable)
     pairs = []
@@ -69,9 +99,11 @@ def build_inputs(raw):
 
     exempt = []
     leave = []
+    no_holiday = []
     for s in range(len(names)):
         ex_row = []
         lv_row = []
+        nh_row = []
         for d in range(len(dates)):
             ex = False
             if rules[4]:
@@ -85,10 +117,16 @@ def build_inputs(raw):
                     if norm(lrow[0]) == keys[s]:
                         if to_serial(lrow[1].strip(' ')) <= dates[d] <= to_serial(lrow[2].strip(' ')):
                             lv |= piece_mask(lrow[3])
+            nh = False
+            for name in listed[s]:
+                if name == norm(holiday[d]):
+                    nh = True
             ex_row.append(ex)
             lv_row.append(lv)
+            nh_row.append(nh)
         exempt.append(ex_row)
         leave.append(lv_row)
+        no_holiday.append(nh_row)
 
     return Inputs(settings, build_slots(counts), names, senior, coag, cannot,
-                  dates, holiday, exempt, leave)
+                  dates, holiday, exempt, leave, two_nights, alt_nights, no_weekday, no_holiday)

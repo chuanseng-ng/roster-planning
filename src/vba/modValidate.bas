@@ -62,6 +62,17 @@ Private Function IsCannotWord(ByVal w As String) As Boolean
                     StrComp(w, "NIGHT", vbBinaryCompare) = 0)
 End Function
 
+Private Function IsWeekdayWord(ByVal w As String) As Boolean
+    Select Case w
+        Case "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"
+            IsWeekdayWord = True
+        Case "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"
+            IsWeekdayWord = True
+        Case Else
+            IsWeekdayWord = False
+    End Select
+End Function
+
 Private Function IsShiftWord(ByVal w As String) As Boolean
     IsShiftWord = (StrComp(w, "ALL", vbBinaryCompare) = 0 Or _
                    StrComp(w, "DAY", vbBinaryCompare) = 0 Or _
@@ -120,7 +131,7 @@ Public Function ValidateRaw() As String
     ' Settings
     yearOk = False
     yearVal = 0
-    For i = 0 To 13
+    For i = 0 To 15
         key = SettingsKey(i)
         If Not FindSetting(key, v) Then
             AddMsg msgs, "Settings: missing key " & key
@@ -156,6 +167,18 @@ Public Function ValidateRaw() As String
             End If
         End If
     Next i
+
+    ' Holiday names on the Holidays table (used by the Staff check below)
+    n = gRawHolidaysRows
+    If n < 1 Then n = 1
+    ReDim holidayNames(1 To n)
+    holidayNameCount = 0
+    For r = 1 To gRawHolidaysRows
+        If Trim$(gRawHolidays(r, 1)) <> "" Then
+            holidayNameCount = holidayNameCount + 1
+            holidayNames(holidayNameCount) = Norm(gRawHolidays(r, 1))
+        End If
+    Next r
 
     ' Staff
     n = gRawStaffRows
@@ -196,22 +219,44 @@ Public Function ValidateRaw() As String
                 End If
             End If
         Next p
+        t = Norm(gRawStaff(r, 5))
+        If t <> "Y" And t <> "N" And t <> "" Then
+            AddMsg msgs, "Staff row " & CStr(r) & ": Two nights then two off must be Y, N or blank"
+        End If
+        t = Norm(gRawStaff(r, 6))
+        If t <> "Y" And t <> "N" And t <> "" Then
+            AddMsg msgs, "Staff row " & CStr(r) & ": Night-off-night-off must be Y, N or blank"
+        End If
+        pieces = Split(gRawStaff(r, 7), ",")
+        For p = LBound(pieces) To UBound(pieces)
+            w = Trim$(pieces(p))
+            If w <> "" Then
+                If Not IsWeekdayWord(Norm(w)) Then
+                    AddMsg msgs, "Staff row " & CStr(r) & ": unknown weekday " & w
+                End If
+            End If
+        Next p
+        pieces = Split(gRawStaff(r, 8), ",")
+        For p = LBound(pieces) To UBound(pieces)
+            w = Trim$(pieces(p))
+            If w <> "" Then
+                If Not ListHas(holidayNames, holidayNameCount, Norm(w)) Then
+                    AddMsg msgs, "Staff row " & CStr(r) & ": holiday " & w & " in Not on holidays is not on the Holidays sheet"
+                End If
+            End If
+        Next p
     Next r
 
     ' Holidays
     n = gRawHolidaysRows
     If n < 1 Then n = 1
-    ReDim holidayNames(1 To n)
     ReDim seenDates(1 To n)
-    holidayNameCount = 0
     seenDateCount = 0
     For r = 1 To gRawHolidaysRows
         nm = Trim$(gRawHolidays(r, 1))
         If nm = "" Then
             AddMsg msgs, "Holidays row " & CStr(r) & ": holiday name is blank"
         Else
-            holidayNameCount = holidayNameCount + 1
-            holidayNames(holidayNameCount) = Norm(nm)
             If Not IsPlainAscii(nm) Then
                 AddMsg msgs, "Holidays row " & CStr(r) & ": holiday name must use plain ASCII characters"
             End If

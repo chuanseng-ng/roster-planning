@@ -1,10 +1,11 @@
-from roster.csvio import RawTables, read_scenario, write_rows
+from roster.csvio import RawTables, read_scenario, write_rows, STAFF_HEADER
 from roster.inputs import build_inputs
 from roster.validate import validate
-from roster.model import to_serial
+from roster.model import to_serial, weekday_of
 
 def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None, max_active="3"):
-    r = {"Rule 8": "Y", "Rule 1": "Y", "Rule 2": "Y", "Rule 4": "Y", "Rule 5": "Y", "Rule 6": "Y", "Rule 7": "N"}
+    r = {"Rule 8": "Y", "Rule 1": "Y", "Rule 2": "Y", "Rule 4": "Y", "Rule 5": "Y", "Rule 6": "Y", "Rule 7": "N",
+         "Rule 9": "Y", "Rule 10": "Y"}
     if rules:
         r.update(rules)
     settings = [["Year", "2027"], ["Count Day", "2"], ["Count Evening", "1"], ["Count Night", "2"],
@@ -13,8 +14,10 @@ def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None, max_act
         settings.append([k, r[k]])
     settings.append(["Rule 8", r["Rule 8"]])
     settings.append(["Max active dates", max_active])
+    settings.append(["Rule 9", r["Rule 9"]])
+    settings.append(["Rule 10", r["Rule 10"]])
     if staff is None:
-        staff = [["Ann", "Y", "Haem", "Night"], ["Bob", "N", "", ""]]
+        staff = [["Ann", "Y", "Haem", "Night", "", "", "", ""], ["Bob", "N", "", "", "", "", "", ""]]
     if holidays is None:
         holidays = [["New Year's Day", "2027-01-01", "N"], ["Good Friday", "2027-03-26", "N"],
                     ["Good Friday", "2027-03-27", "N"]]
@@ -46,8 +49,9 @@ def test_rule5_and_rule6_off_clear_masks():
     assert inp.cannot == [4, 0]
 
 def test_role_list_detects_special_coag():
-    staff = [["A", "N", "Haem, special coag ", ""], ["B", "N", "Haem, special  coag", ""],
-             ["C", "N", "Special Coagulation", ""]]
+    staff = [["A", "N", "Haem, special coag ", "", "", "", "", ""],
+             ["B", "N", "Haem, special  coag", "", "", "", "", ""],
+             ["C", "N", "Special Coagulation", "", "", "", "", ""]]
     inp = build_inputs(tables(staff=staff))
     assert inp.coag == [True, False, False]
 
@@ -63,7 +67,7 @@ def test_dates_sorted_and_names_follow():
 
 def test_read_scenario_roundtrip(tmp_path):
     raw = tables(lastyear=LY, leave=LV)
-    write_rows(str(tmp_path / "staff.csv"), ["Name", "Senior", "Role", "Cannot do"], raw.staff)
+    write_rows(str(tmp_path / "staff.csv"), STAFF_HEADER, raw.staff)
     write_rows(str(tmp_path / "holidays.csv"), ["Holiday name", "Date", "Added"], raw.holidays)
     write_rows(str(tmp_path / "lastyear.csv"), ["Holiday name", "Date", "Staff name", "Slot"], raw.lastyear)
     write_rows(str(tmp_path / "leave.csv"), ["Staff name", "From date", "To date", "Shift"], raw.leave)
@@ -79,3 +83,74 @@ def test_rule_8_and_max_active_read():
     assert inp.settings.rules[8] is True and inp.settings.max_active == 3
     inp = build_inputs(tables(rules={"Rule 8": "n"}, max_active=" 12 "))
     assert inp.settings.rules[8] is False and inp.settings.max_active == 12
+
+
+def test_staff_header_has_the_eight_columns():
+    assert STAFF_HEADER == ["Name", "Senior", "Role", "Cannot do", "Two nights then two off",
+                            "Night-off-night-off", "Not on weekdays", "Not on holidays"]
+
+
+def test_short_staff_rows_are_padded_to_eight_columns(tmp_path):
+    (tmp_path / "staff.csv").write_text("Name,Senior,Role,Cannot do\nAnn,Y,Haem,Night\n",
+                                        encoding="utf-8")
+    for name in ("holidays", "settings"):
+        (tmp_path / (name + ".csv")).write_text("a,b,c\n", encoding="utf-8")
+    assert read_scenario(str(tmp_path)).staff == [["Ann", "Y", "Haem", "Night", "", "", "", ""]]
+
+
+OPT_STAFF = [["Ann", "Y", "", "", "y", "", "Mon, Wednesday", " good friday "],
+             ["Bob", "N", "", "", "N", " Y ", "sun,,sat", "New Year's Day,Good Friday"],
+             ["Cy", "N", "", "", "", "", "", ""]]
+
+
+def test_night_options_read_y_n_blank():
+    raw = tables(staff=OPT_STAFF, rules={"Rule 7": "Y"})
+    assert validate(raw) == []
+    inp = build_inputs(raw)
+    assert inp.two_nights == [True, False, False]
+    assert inp.alt_nights == [False, True, False]
+
+
+def test_rule_7_off_clears_night_options():
+    inp = build_inputs(tables(staff=OPT_STAFF))             # tables() has Rule 7 off
+    assert inp.two_nights == [False, False, False]
+    assert inp.alt_nights == [False, False, False]
+
+
+def test_weekday_masks_bit0_is_monday():
+    inp = build_inputs(tables(staff=OPT_STAFF))
+    assert inp.no_weekday == [1 | 4, 64 | 32, 0]
+    inp = build_inputs(tables(staff=OPT_STAFF, rules={"Rule 9": "N"}))
+    assert inp.no_weekday == [0, 0, 0]
+
+
+def test_weekday_all_names_map_to_their_bits():
+    words = "mon tue wed thu fri sat sun".split()
+    full = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
+    for i in range(7):
+        for w in (words[i], full[i].upper()):
+            staff = [["A", "N", "", "", "", "", " " + w + " ", ""]]
+            assert build_inputs(tables(staff=staff)).no_weekday == [1 << i]
+
+
+def test_holiday_opt_out_matrix_by_name_and_case():
+    hol = [["New Year's Day", "2027-01-01", "N"], ["Good Friday", "2027-03-26", "N"],
+           ["Good Friday", "2027-03-27", "N"]]
+    inp = build_inputs(tables(staff=OPT_STAFF))
+    assert inp.no_holiday == [[False, True, True], [True, True, True], [False, False, False]]
+    inp = build_inputs(tables(staff=OPT_STAFF, rules={"Rule 10": "N"}))
+    assert inp.no_holiday == [[False] * 3] * 3
+
+
+def test_weekday_formula_agrees_with_datetime_for_consecutive_2027_dates():
+    import datetime
+    for day in range(1, 15):
+        d = datetime.date(2027, 6, day)
+        assert weekday_of(to_serial(d.isoformat())) == d.weekday()
+
+
+def test_rules_dict_has_rules_9_and_10():
+    inp = build_inputs(tables())
+    assert inp.settings.rules[9] is True and inp.settings.rules[10] is True
+    inp = build_inputs(tables(rules={"Rule 9": "n", "Rule 10": "N"}))
+    assert inp.settings.rules[9] is False and inp.settings.rules[10] is False

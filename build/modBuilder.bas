@@ -40,7 +40,7 @@ Public Sub BuildPlanner()
 
     stage = "writing the headers"
     WriteHeader wb.Worksheets("Settings"), Array("Key", "Value")
-    WriteHeader wb.Worksheets("Staff"), Array("Name", "Senior", "Role", "Cannot do")
+    WriteHeader wb.Worksheets("Staff"), Array("Name", "Senior", "Role", "Cannot do", "Two nights then two off", "Night-off-night-off", "Not on weekdays", "Not on holidays")
     WriteHeader wb.Worksheets("Holidays"), Array("Holiday name", "Date", "Added")
     WriteHeader wb.Worksheets("LastYear"), Array("Holiday name", "Date", "Staff name", "Slot")
     WriteHeader wb.Worksheets("Leave"), Array("Staff name", "From date", "To date", "Shift")
@@ -51,7 +51,7 @@ Public Sub BuildPlanner()
 
     stage = "loading the sample data from fixtures\normal_year"
     LoadSettings wb.Worksheets("Settings"), repo & "\fixtures\normal_year\settings.csv"
-    LoadTable wb.Worksheets("Staff"), repo & "\fixtures\normal_year\staff.csv", 4, 0, 0
+    LoadTable wb.Worksheets("Staff"), repo & "\fixtures\normal_year\staff.csv", 8, 0, 0
     LoadTable wb.Worksheets("Holidays"), repo & "\fixtures\normal_year\holidays.csv", 3, 2, 0
     LoadTable wb.Worksheets("LastYear"), repo & "\fixtures\normal_year\lastyear.csv", 4, 2, 0
     LoadTable wb.Worksheets("Leave"), repo & "\fixtures\normal_year\leave.csv", 4, 2, 3
@@ -342,7 +342,7 @@ Private Sub WriteHeader(ByVal ws As Worksheet, ByVal headers As Variant)
     ws.Range(ws.Cells(1, 1), ws.Cells(1, n)).Font.Bold = True
 End Sub
 
-' Settings rows 2 to 15: key in column A, value in column B, both as text.
+' Settings rows 2 to 17: key in column A, value in column B, both as text.
 Private Sub LoadSettings(ByVal ws As Worksheet, ByVal csvPath As String)
     Dim csvRows() As String
     Dim colCount As Long
@@ -351,17 +351,17 @@ Private Sub LoadSettings(ByVal ws As Worksheet, ByVal csvPath As String)
     Dim block() As Variant
 
     rowCount = ReadCsv(csvPath, csvRows, colCount)
-    If rowCount <> 15 Then
-        Err.Raise vbObjectError + 514, APP_TITLE, "settings.csv should hold a header and 14 keys but holds " & CStr(rowCount) & " lines."
+    If rowCount <> 17 Then
+        Err.Raise vbObjectError + 514, APP_TITLE, "settings.csv should hold a header and 16 keys but holds " & CStr(rowCount) & " lines."
     End If
     ws.Columns(1).NumberFormat = "@"
     ws.Columns(2).NumberFormat = "@"
-    ReDim block(1 To 14, 1 To 2)
-    For r = 1 To 14
+    ReDim block(1 To 16, 1 To 2)
+    For r = 1 To 16
         block(r, 1) = csvRows(r + 1, 1)
         block(r, 2) = csvRows(r + 1, 2)
     Next r
-    ws.Range(ws.Cells(2, 1), ws.Cells(15, 2)).Value2 = block
+    ws.Range(ws.Cells(2, 1), ws.Cells(17, 2)).Value2 = block
 End Sub
 
 ' Loads a CSV that has a header line into the sheet from row 2.
@@ -518,7 +518,7 @@ Private Function NoteFor(ByVal sheetName As String) As String
         Case "Settings"
             NoteFor = "SETTINGS (input)" & vbLf & "The roster year, how many slots of each kind" & vbLf & "each date needs, which rules are on (Y/N)," & vbLf & "and the most active dates per person a year." & vbLf & "Buttons: Generate roster, Start new year," & vbLf & "Run self-test."
         Case "Staff"
-            NoteFor = "STAFF (input)" & vbLf & "One row per person." & vbLf & "Senior: Y or N." & vbLf & "Role: comma-separated list; include" & vbLf & "Special Coag for special coag staff." & vbLf & "Cannot do: shifts the person never works" & vbLf & "(Day, Evening, Night; comma-separated)."
+            NoteFor = "STAFF (input)" & vbLf & "One row per person." & vbLf & "Senior: Y or N." & vbLf & "Role: comma-separated list; include" & vbLf & "Special Coag for special coag staff." & vbLf & "Cannot do: shifts the person never works" & vbLf & "(Day, Evening, Night; comma-separated)." & vbLf & "Two nights then two off / Night-off-night-off:" & vbLf & "Y to allow that night pattern." & vbLf & "Not on weekdays: e.g. Sat, Sun." & vbLf & "Not on holidays: holiday names."
         Case "Holidays"
             NoteFor = "HOLIDAYS (input)" & vbLf & "One row per public-holiday date in the" & vbLf & "Settings year. Expand long weekends adds the" & vbLf & "neighbouring Saturday, Sunday or Monday;" & vbLf & "added rows are marked Y and can be edited" & vbLf & "or deleted."
         Case "LastYear"

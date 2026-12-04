@@ -1,6 +1,6 @@
 Staff name,Active slots,Eligible dates,Ratio,Standby slots
 Tan Wei,0,0,,0
-Lim Hui,3,3,1.0000,0
+Lim Hui,2,3,0.6667,0
 Ng Mei,1,3,0.3333,1
 Lee Jun,2,3,0.6667,0
 Chan Yi,0,0,,0
@@ -10,7 +10,8 @@ Ong Bo,0,0,,0
 Koh Ann,0,0,,0
 Teo Ray,0,0,,0
 Yeo Sam,2,3,0.6667,0
-Chua Eve,3,3,1.0000,0
+Chua Eve,2,3,0.6667,0
 Ho Ken,2,3,0.6667,0
 Sim Lea,2,3,0.6667,0
-Spread,,,1.0000,
+Yap Lee,2,3,0.6667,0
+Spread,,,0.6667,
