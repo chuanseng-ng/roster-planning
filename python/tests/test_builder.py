@@ -147,3 +147,10 @@ def test_both_builders_expect_18_settings_keys():
 def test_settings_note_has_the_seed_line_in_both_builders():
     assert "'Seed: blank = new shuffle each time.'" in PS1
     assert '"Seed: blank = new shuffle each time."' in BAS
+
+
+def test_both_builders_ship_a_blank_seed():
+    # The sample settings carry a fixed Seed for the self-test fixtures, but the Settings sheet of
+    # the built workbook must leave Seed blank so each Generate roster gives a new shuffle.
+    assert "if ($src[0] -ne 'Seed') { $setData[$r, 1] = $src[1] }" in PS1
+    assert 'If csvRows(r + 1, 1) <> "Seed" Then' in BAS

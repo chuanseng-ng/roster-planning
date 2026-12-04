@@ -359,7 +359,10 @@ Private Sub LoadSettings(ByVal ws As Worksheet, ByVal csvPath As String)
     ReDim block(1 To 18, 1 To 2)
     For r = 1 To 18
         block(r, 1) = csvRows(r + 1, 1)
-        block(r, 2) = csvRows(r + 1, 2)
+        ' The workbook ships with Seed blank, so each Generate roster gives a new shuffle.
+        If csvRows(r + 1, 1) <> "Seed" Then
+            block(r, 2) = csvRows(r + 1, 2)
+        End If
     Next r
     ws.Range(ws.Cells(2, 1), ws.Cells(19, 2)).Value2 = block
 End Sub

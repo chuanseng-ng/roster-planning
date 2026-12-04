@@ -210,7 +210,8 @@ try {
     for ($r = 0; $r -lt $nSet; $r++) {
         $src = $setCsv.Rows.Item($r + 1)
         $setData[$r, 0] = $src[0]
-        $setData[$r, 1] = $src[1]
+        # The workbook ships with Seed blank, so each Generate roster gives a new shuffle.
+        if ($src[0] -ne 'Seed') { $setData[$r, 1] = $src[1] }
     }
     Write-Block $ws 2 1 $setData $nSet 2
 
