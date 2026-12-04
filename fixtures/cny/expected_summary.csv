@@ -1,11 +1,11 @@
 Staff name,Active slots,Eligible dates,Ratio,Standby slots
-Tan Wei,1,2,0.5000,0
+Tan Wei,2,2,1.0000,0
 Lim Hui,1,2,0.5000,1
 Ng Mei,0,2,0.0000,1
-Lee Jun,2,2,1.0000,0
-Chan Yi,0,2,0.0000,1
+Lee Jun,1,2,0.5000,0
+Chan Yi,1,2,0.5000,0
 Wong Kai,0,2,0.0000,1
-Goh Lin,2,2,1.0000,0
+Goh Lin,1,2,0.5000,1
 Ong Bo,1,2,0.5000,0
 Pak Ann,2,2,1.0000,0
 Teo Ray,1,2,0.5000,0

@@ -59,7 +59,7 @@ class _Search:
         ns = len(inp.staff)
         self.nk = nk
         self.row = res.grid[d]
-        self.order = candidate_order(inp, res.active_count, res.standby_count, res.eligible)
+        self.order = candidate_order(inp, d, res.active_count, res.standby_count, res.eligible)
         self.used = [False] * ns
         for k in range(nk):
             if self.row[k] >= 0:

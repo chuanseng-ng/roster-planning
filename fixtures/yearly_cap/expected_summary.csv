@@ -1,10 +1,10 @@
 Staff name,Active slots,Eligible dates,Ratio,Standby slots
 Tan Wei,3,5,0.6000,1
 Lim Hui,3,5,0.6000,1
-Ng Mei,3,5,0.6000,1
-Wong Kai,2,5,0.4000,2
+Ng Mei,2,5,0.4000,3
+Wong Kai,3,5,0.6000,1
 Lee Jun,3,5,0.6000,1
-Chan Yi,3,5,0.6000,1
+Chan Yi,3,5,0.6000,2
 Goh Lin,3,5,0.6000,1
-Ong Bo,3,5,0.6000,2
+Ong Bo,3,5,0.6000,0
 Spread,,,0.2000,

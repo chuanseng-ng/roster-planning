@@ -3,7 +3,7 @@ from roster.inputs import build_inputs
 from roster.validate import validate
 from roster.model import to_serial, weekday_of
 
-def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None, max_active="3"):
+def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None, max_active="3", seed=""):
     r = {"Rule 8": "Y", "Rule 1": "Y", "Rule 2": "Y", "Rule 4": "Y", "Rule 5": "Y", "Rule 6": "Y", "Rule 7": "N",
          "Rule 9": "Y", "Rule 10": "Y"}
     if rules:
@@ -16,6 +16,8 @@ def tables(lastyear=(), leave=(), rules=None, holidays=None, staff=None, max_act
     settings.append(["Max active dates", max_active])
     settings.append(["Rule 9", r["Rule 9"]])
     settings.append(["Rule 10", r["Rule 10"]])
+    settings.append(["Seed", seed])
+    settings.append(["Seed used", ""])
     if staff is None:
         staff = [["Ann", "Y", "Haem", "Night", "", "", "", ""], ["Bob", "N", "", "", "", "", "", ""]]
     if holidays is None:
@@ -154,3 +156,15 @@ def test_rules_dict_has_rules_9_and_10():
     assert inp.settings.rules[9] is True and inp.settings.rules[10] is True
     inp = build_inputs(tables(rules={"Rule 9": "n", "Rule 10": "N"}))
     assert inp.settings.rules[9] is False and inp.settings.rules[10] is False
+
+
+def test_seed_blank_means_zero_and_a_number_is_read():
+    assert build_inputs(tables()).settings.seed == 0
+    assert build_inputs(tables(seed=" 1234 ")).settings.seed == 1234
+    assert build_inputs(tables(seed="999999999")).settings.seed == 999999999
+
+
+def test_seed_used_is_not_read_by_build_inputs():
+    raw = tables(seed="5")
+    raw.settings[-1][1] = "77"
+    assert build_inputs(raw).settings.seed == 5

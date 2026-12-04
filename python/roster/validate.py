@@ -19,6 +19,18 @@ def is_valid_year(text):
             return False
     return int(t) >= 1900
 
+def is_valid_seed(text):
+    """Blank, or 1 to 9 digits (after trimming spaces) with a value of at least 1."""
+    t = text.strip(' ')
+    if t == "":
+        return True
+    if len(t) > 9:
+        return False
+    for ch in t:
+        if DIGITS.find(ch) < 0:
+            return False
+    return int(t) >= 1
+
 def is_plain_ascii(text):
     for ch in text:
         if ord(ch) < 32 or ord(ch) > 126:
@@ -89,6 +101,9 @@ def validate(raw):
                 ok = False
             if not ok:
                 msgs.append("Settings: Max active dates must be a whole number from 1 to 99")
+        elif key == "Seed" or key == "Seed used":
+            if not is_valid_seed(value):
+                msgs.append("Settings: " + key + " must be blank or a whole number from 1 to 999999999")
         else:
             if norm(value) != "Y" and norm(value) != "N":
                 msgs.append("Settings: " + key + " must be Y or N")

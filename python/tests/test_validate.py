@@ -5,7 +5,8 @@ def good():
     settings = [["Year", "2027"], ["Count Day", "2"], ["Count Evening", "1"], ["Count Night", "2"],
                 ["Count Standby D/E", "1"], ["Count Standby N", "1"], ["Rule 1", "Y"],
                 ["Rule 2", "Y"], ["Rule 4", "Y"], ["Rule 5", "Y"], ["Rule 6", "Y"], ["Rule 7", "N"],
-                ["Rule 8", "Y"], ["Max active dates", "3"], ["Rule 9", "Y"], ["Rule 10", "Y"]]
+                ["Rule 8", "Y"], ["Max active dates", "3"], ["Rule 9", "Y"], ["Rule 10", "Y"],
+                ["Seed", ""], ["Seed used", ""]]
     staff = [["Ann", "Y", "Haem, special coag", "Night", "Y", "", "Mon, tuesday", "good friday"],
              ["Bob", "N", "", "", "", "N", "", ""],
              ["Cy", "N", "", "Day, Evening", " y ", " n ", " SAT ,, sunday ",
@@ -75,10 +76,10 @@ def test_rule_9_and_10_yn_in_key_order():
     assert validate(raw) == ["Settings: Rule 9 must be Y or N", "Settings: Rule 10 must be Y or N"]
 
 
-def test_settings_keys_end_with_rule_9_and_rule_10():
+def test_settings_keys_end_with_seed_and_seed_used():
     from roster.model import SETTINGS_KEYS, SWITCHABLE_RULES
-    assert len(SETTINGS_KEYS) == 16
-    assert SETTINGS_KEYS[14:] == ["Rule 9", "Rule 10"]
+    assert len(SETTINGS_KEYS) == 18
+    assert SETTINGS_KEYS[14:] == ["Rule 9", "Rule 10", "Seed", "Seed used"]
     assert SWITCHABLE_RULES == [1, 2, 4, 5, 6, 7, 8, 9, 10]
 
 
@@ -281,3 +282,27 @@ def test_exact_bad_year_skips_outside_year_check():
     raw.settings[0][1] = "20x7"
     raw.holidays[0][1] = "2026-12-31"
     assert validate(raw) == [YEAR_MSG]
+
+
+def test_seed_and_seed_used_accept_blank_and_one_to_nine_digits():
+    for key, row in (("Seed", 16), ("Seed used", 17)):
+        for ok in ("", " ", "1", " 42 ", "999999999", "000000007", "123456789"):
+            raw = good()
+            assert raw.settings[row][0] == key
+            raw.settings[row][1] = ok
+            assert validate(raw) == [], (key, ok)
+
+
+def test_seed_and_seed_used_reject_everything_else():
+    for key, row in (("Seed", 16), ("Seed used", 17)):
+        msg = "Settings: " + key + " must be blank or a whole number from 1 to 999999999"
+        for bad in ("0", "000", "1000000000", "0000000001", "-5", "1.5", "12a", "1 2", "abc", "+3"):
+            raw = good()
+            raw.settings[row][1] = bad
+            assert validate(raw) == [msg], (key, bad)
+
+
+def test_missing_seed_keys_are_reported_in_order():
+    raw = good()
+    raw.settings = raw.settings[:16]
+    assert validate(raw) == ["Settings: missing key Seed", "Settings: missing key Seed used"]
