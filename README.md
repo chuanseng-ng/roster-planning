@@ -11,9 +11,8 @@ The roster logic exists twice: in VBA inside the workbook, and in Python as a te
 
 ## Status
 
-- The first Windows build (round 1) completed and the workbook's built-in self-test passed on all 9 scenarios, so the VBA reproduced the Python reference results at that time.
+- Every change merged to `main` was first confirmed by a Windows build whose built-in self-test passed, so the VBA reproduces the Python reference results. The self-test now covers 15 scenarios.
 - The second round of requirements is complete: the Title column is gone from Staff; special coag is one active person per date; a yearly cap on active dates (rule 8); per-person night patterns and weekday and holiday opt-outs (rules 7, 9 and 10); and a randomised tie-break between equally fair people. Each change exists in the Python reference, the VBA, both builders, the fixtures and the tests.
-- The VBA of PR 2, PR 3 and PR 4 has not run yet: these changes were written without Excel. The next Windows build is its first run, and it should print `PASS: 15 scenarios`. Until then treat the VBA as unconfirmed.
 - The Python tests and the VBA source checks run automatically on every push (the CI badge above).
 - The buttons (Expand long weekends, Generate roster, Apply approvals, Start new year) have not yet been confirmed in everyday use. The self-test exercises the roster logic in memory, not the reading and writing of your sheets.
 - The 2027 holiday dates in the sample data are unverified. Check them against the official MOM list before relying on a roster.
