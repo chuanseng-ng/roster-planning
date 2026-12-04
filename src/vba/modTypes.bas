@@ -27,6 +27,7 @@ Public gYear As Long
 Public gCounts(0 To 4) As Long
 Public gRuleOn(1 To 10) As Boolean
 Public gMaxActive As Long
+Public gSeed As Long
 Public gSlotCount As Long
 Public gSlotKind() As Long
 Public gSlotGroup() As Long
@@ -83,7 +84,7 @@ Public gRawLeaveRows As Long
 Public gRawSettings() As String
 Public gRawSettingsRows As Long
 
-' Name of the i-th settings key, i = 0 to 15 (Python SETTINGS_KEYS).
+' Name of the i-th settings key, i = 0 to 17 (Python SETTINGS_KEYS).
 Public Function SettingsKey(ByVal i As Long) As String
     Select Case i
         Case 0
@@ -118,6 +119,10 @@ Public Function SettingsKey(ByVal i As Long) As String
             SettingsKey = "Rule 9"
         Case 15
             SettingsKey = "Rule 10"
+        Case 16
+            SettingsKey = "Seed"
+        Case 17
+            SettingsKey = "Seed used"
         Case Else
             SettingsKey = ""
     End Select

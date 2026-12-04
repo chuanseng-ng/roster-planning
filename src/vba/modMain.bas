@@ -39,9 +39,22 @@ Private Function SheetHasData(ByVal sheetName As String, ByVal width As Long) As
     If modIO.LastRowOf(ws, width) >= 2 Then SheetHasData = True
 End Function
 
+' Writes the seed in use to the value cell of Seed used, as text.
+Private Sub WriteSeedUsed()
+    Dim ws As Worksheet
+    Dim r As Long
+
+    r = modIO.SettingsRowOf("Seed used")
+    If r = 0 Then Exit Sub
+    Set ws = ThisWorkbook.Worksheets("Settings")
+    ws.Cells(r, 2).NumberFormat = "@"
+    ws.Cells(r, 2).Value = CStr(gSeed)
+End Sub
+
 Private Sub DoGenerate()
     Dim msg As String
     Dim chk As String
+    Dim seedNote As String
 
     modIO.ReadSheetsToRaw
     msg = modValidate.ValidateRaw()
@@ -53,6 +66,15 @@ Private Sub DoGenerate()
         If MsgBox("Existing approvals will be discarded. Continue?", vbYesNo + vbQuestion, APP_TITLE) <> vbYes Then Exit Sub
     End If
     modIO.BuildInputs
+    ' BuildInputs sets gSeed from Seed; 0 means Seed is blank, so pick a new seed (1 to 999999999).
+    If gSeed = 0 Then
+        Randomize
+        gSeed = CLng(Int(Rnd * 999999999)) + 1
+        If gSeed < 1 Then gSeed = 1
+        If gSeed > 999999999 Then gSeed = 999999999
+    End If
+    WriteSeedUsed
+    seedNote = "Seed used: " & CStr(gSeed) & ". Type it into Seed to get this roster again."
     modEngine.NewResult
     modEngine.SolveYear 0
     modReview.BuildReview
@@ -62,9 +84,9 @@ Private Sub DoGenerate()
     modIO.WriteApprovals
     chk = modReview.CheckRules()
     If Len(chk) > 0 Then
-        ShowMessages "Rule check", chk
+        ShowMessages "Rule check", chk & vbLf & seedNote
     Else
-        ShowMessages APP_TITLE, "Roster generated. " & CStr(modReview.gRevCount) & " item(s) to review."
+        ShowMessages APP_TITLE, "Roster generated. " & CStr(modReview.gRevCount) & " item(s) to review. " & seedNote
     End If
 End Sub
 

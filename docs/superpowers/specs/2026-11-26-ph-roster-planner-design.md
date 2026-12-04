@@ -90,7 +90,7 @@ Fairness:
 - Ratio = active slots so far this year ÷ eligible dates for the whole year. The denominator is
   fixed before the first date is filled.
 - Candidate order for every slot on a date: lowest ratio, then fewest standby slots so far, then
-  name. People with zero eligible dates sort last. The order is computed once per date, from the
+  the seeded rank of that date (section 14.6), then name. People with zero eligible dates sort last. The order is computed once per date, from the
   state before that date.
 - An approved exception in an active slot counts as an active slot.
 
@@ -256,7 +256,7 @@ Search
 - Options at a step are tried person by person (in candidate order), and for each person slot by
   slot (in column order). This applies to the senior step and to part (a) of the special coag
   step.
-- People with zero eligible dates sort last, ordered among themselves by standby count, then name.
+- People with zero eligible dates sort last, ordered among themselves by standby count, then the seeded rank, then name.
 - A special coag step is also skipped when an approved special coag person already sits in one of
   the group's standby slots. Part (b) uses the group's first empty standby slot. Part (c) reserves
   the first empty standby slot; if there is none, the last empty active slot; if there is none
@@ -386,6 +386,23 @@ Added afterwards
   now reach 10, so rule lists are read and written as whole numbers in ascending order.
 - Round 2, PR 3: the scenario set grew to 15 (`two_nights`, `alt_nights`, `weekday_optout`,
   `holiday_optout`); `long_weekend` gained one more senior so it has no GAP.
+- Round 2, PR 4: the tie-break between equally fair candidates is a seeded pseudo-random rank
+  (section 14.6); the candidate order is zero-eligible last, ratio, standby, rank, then name only
+  between equal ranks. Settings has 18 keys (`Seed`, `Seed used` added at the end), Python
+  reference, VBA port, both builders, fixtures, tests and docs follow.
+- Round 2, PR 4: the generator is Park-Miller computed with Schrage's method (`next_rand`); the
+  rank of a person on a date comes from `date_ranks(seed, serial, n_staff)`, and seed 0 (Seed
+  blank in Python) means no shuffle, so every rank is 0 and name order applies.
+- Round 2, PR 4: Generate roster picks a new seed when Seed is blank and writes the seed in use to
+  Seed used before solving. The reload path used by Apply approvals and Start new year takes the
+  seed from Seed used and asks for Generate roster again when it is blank or invalid. Start new
+  year clears Seed used and keeps Seed.
+- Round 2, PR 4: each scenario fixture carries its own fixed Seed (1001 to 1015 in folder order,
+  with 100 added per retry where a scenario no longer showed its property: `alt_nights` 1101,
+  `cny` 1103, `coag_standby` 1305, `holiday_optout` 1207, `two_nights` 1213, `weekday_optout`
+  2414); the sample-year spread stayed 0.1750.
+- Round 2, PR 4: the Review sheet's approval checks (cell, group and date) read the Approvals rule
+  text the same way Apply approvals does, entry by entry as whole numbers.
 
 ## 14. Second round of requirements (agreed 2026-12-02)
 

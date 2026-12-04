@@ -93,7 +93,7 @@ Public Sub ReadSheetsToRaw()
     ReadTable "Holidays", 3, 2, 0, 0, gRawHolidays, gRawHolidaysRows
     ReadTable "LastYear", 4, 2, 0, 0, gRawLastYear, gRawLastYearRows
     ReadTable "Leave", 4, 2, 3, 0, gRawLeave, gRawLeaveRows
-    ReadTable "Settings", 2, 0, 0, 17, gRawSettings, gRawSettingsRows
+    ReadTable "Settings", 2, 0, 0, 19, gRawSettings, gRawSettingsRows
 End Sub
 
 ' ------------------------------------------------------------------
@@ -189,6 +189,12 @@ Public Sub BuildInputs()
     gRuleOn(10) = RuleSwitch(10)
     ok = FindSetting("Max active dates", v)
     gMaxActive = CLng(Trim$(v))
+    ok = FindSetting("Seed", v)
+    If Len(Trim$(v)) = 0 Then
+        gSeed = 0
+    Else
+        gSeed = CLng(Trim$(v))
+    End If
     BuildSlots
 
     ' staff
@@ -322,6 +328,25 @@ Public Sub BuildInputs()
         Next d
     Next s
 End Sub
+
+' Row on the Settings sheet (rows 2 to 19) holding the key, or 0.
+Public Function SettingsRowOf(ByVal keyName As String) As Long
+    Dim ws As Worksheet
+    Dim r As Long
+    Dim v As Variant
+
+    SettingsRowOf = 0
+    Set ws = ThisWorkbook.Worksheets("Settings")
+    For r = 2 To 19
+        v = ws.Cells(r, 1).Value2
+        If Not IsError(v) Then
+            If StrComp(Norm(CStr(v)), Norm(keyName), vbBinaryCompare) = 0 Then
+                SettingsRowOf = r
+                Exit Function
+            End If
+        End If
+    Next r
+End Function
 
 ' True when the setting "Rule <n>" is Y.
 Private Function RuleSwitch(ByVal n As Long) As Boolean
@@ -554,7 +579,8 @@ Private Function GroupFromText(ByVal t As String) As Long
 End Function
 
 ' Rebuilds the result state from the Roster, Approvals and Review sheets.
-' BuildInputs must have run. Returns "" on success, else a message.
+' BuildInputs must have run. Sets gSeed from Seed used (the seed of the roster on the sheet).
+' Returns "" on success, else a message.
 Public Function LoadResultFromSheets() As String
     Dim wsR As Worksheet
     Dim wsV As Worksheet
@@ -580,12 +606,25 @@ Public Function LoadResultFromSheets() As String
     Dim i As Long
     Dim kk As Long
     Dim ss As Long
+    Dim ok As Boolean
 
     LoadResultFromSheets = ""
     If gDateCount < 1 Or gSlotCount < 1 Then
         LoadResultFromSheets = "The roster has no dates or slots. Run Generate roster again."
         Exit Function
     End If
+
+    ' The seed the roster on the sheet was generated with; later dates are re-solved with it.
+    ok = FindSetting("Seed used", t)
+    If Len(Trim$(t)) = 0 Then
+        LoadResultFromSheets = "Settings: Seed used is blank, so the roster cannot be re-solved the same way. Run Generate roster again."
+        Exit Function
+    End If
+    If Not IsValidSeed(t) Then
+        LoadResultFromSheets = "Settings: Seed used is not a whole number from 1 to 999999999. Run Generate roster again."
+        Exit Function
+    End If
+    gSeed = CLng(Trim$(t))
 
     Set wsR = ThisWorkbook.Worksheets("Roster")
     Set wsV = ThisWorkbook.Worksheets("Review")

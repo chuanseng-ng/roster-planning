@@ -26,6 +26,26 @@ Private Function IsValidYear(ByVal t As String) As Boolean
     If CLng(s) >= 1900 Then IsValidYear = True
 End Function
 
+' Blank, or 1 to 9 digits (after trimming spaces) with a value of at least 1.
+' Port of validate.is_valid_seed.
+Public Function IsValidSeed(ByVal seedText As String) As Boolean
+    Dim t As String
+    Dim i As Long
+
+    IsValidSeed = False
+    t = Trim$(seedText)
+    If Len(t) = 0 Then
+        IsValidSeed = True
+        Exit Function
+    End If
+    If Len(t) > 9 Then Exit Function
+    For i = 1 To Len(t)
+        If InStr(1, "0123456789", Mid$(t, i, 1), vbBinaryCompare) < 1 Then Exit Function
+    Next i
+    If CLng(t) < 1 Then Exit Function
+    IsValidSeed = True
+End Function
+
 Private Function IsPlainAscii(ByVal t As String) As Boolean
     Dim i As Long
     Dim c As Long
@@ -131,7 +151,7 @@ Public Function ValidateRaw() As String
     ' Settings
     yearOk = False
     yearVal = 0
-    For i = 0 To 15
+    For i = 0 To 17
         key = SettingsKey(i)
         If Not FindSetting(key, v) Then
             AddMsg msgs, "Settings: missing key " & key
@@ -160,6 +180,10 @@ Public Function ValidateRaw() As String
             End If
             If Not capOk Then
                 AddMsg msgs, "Settings: Max active dates must be a whole number from 1 to 99"
+            End If
+        ElseIf i = 16 Or i = 17 Then
+            If Not IsValidSeed(v) Then
+                AddMsg msgs, "Settings: " & key & " must be blank or a whole number from 1 to 999999999"
             End If
         Else
             If StrComp(Norm(v), "Y", vbBinaryCompare) <> 0 And StrComp(Norm(v), "N", vbBinaryCompare) <> 0 Then

@@ -104,6 +104,7 @@ VALIDATION_MESSAGES = [
     "Settings: <key> must be a whole number from 0 to 9",
     "Settings: <key> must be Y or N",
     "Settings: Max active dates must be a whole number from 1 to 99",
+    "Settings: <key> must be blank or a whole number from 1 to 999999999",
     "Staff row <r>: name is blank",
     "Staff row <r>: duplicate name <name>",
     "Staff row <r>: name must use plain ASCII characters",
@@ -138,8 +139,8 @@ def fixed_fragments(fmt):
     return [f for f in re.split(r"<[^>]*>", fmt) if f]
 
 
-def test_validation_message_list_has_27_entries():
-    assert len(task3_message_formats()) == 27
+def test_validation_message_list_has_28_entries():
+    assert len(task3_message_formats()) == 28
 
 
 def test_validation_fragments_in_modvalidate():
@@ -183,6 +184,33 @@ def test_settings_keys_are_in_python_order_in_modtypes():
     keys = [m[1] for m in re.findall(r'Case (\d+)\s+SettingsKey = "([^"]*)"', body)]
     assert keys == model.SETTINGS_KEYS
     assert [int(m) for m in re.findall(r"Case (\d+)\s+SettingsKey", body)] == list(range(len(keys)))
+
+
+def test_seed_variable_and_seed_literals():
+    text = text_of(VBA_DIR / "modTypes.bas")
+    assert re.search(r"^Public gSeed As Long", text, re.MULTILINE)
+    literals = string_literals(VBA_DIR / "modTypes.bas")
+    assert "Seed" in literals and "Seed used" in literals
+
+
+def test_seed_validation_fragments_in_modvalidate():
+    text = text_of(VBA_DIR / "modValidate.bas")
+    assert '" must be blank or a whole number from 1 to 999999999"' in text
+    assert '"Settings: " & key & " must be blank' in text
+
+
+def test_random_generator_procedures_and_constants_in_modrules():
+    assert "NextRand" in public_procs()["modRules"]
+    assert "DateRanks" in public_procs()["modRules"]
+    text = text_of(VBA_DIR / "modRules.bas")
+    for literal in ("16807", "127773", "2836", "2147483647"):
+        assert literal in text, literal
+
+
+def test_modreview_approval_checks_use_rule_of_entry():
+    assert "RuleOfEntry" in public_procs()["modApprovals"]
+    text = text_of(VBA_DIR / "modReview.bas")
+    assert text.count("modApprovals.RuleOfEntry(") == 3
 
 
 def test_grule_on_covers_rule_8_and_the_cap_variable_exists():
