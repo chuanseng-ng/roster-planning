@@ -8,6 +8,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Lets the run be started by hand from the Actions tab (Run workflow), for the
+  # occasional push that GitHub does not pick up.
+  workflow_dispatch:
 
 permissions:
   contents: read
