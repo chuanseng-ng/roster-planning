@@ -1,14 +1,14 @@
 Staff name,Active slots,Eligible dates,Ratio,Standby slots
 Ang Zoe,1,3,0.3333,1
-Chan Yi,1,3,0.3333,1
-Chua Eve,1,3,0.3333,1
-Goh Lin,1,3,0.3333,0
+Chan Yi,1,3,0.3333,0
+Chua Eve,1,3,0.3333,0
+Goh Lin,0,3,0.0000,2
 Koh Ann,1,3,0.3333,0
-Lee Jun,1,3,0.3333,0
+Lee Jun,1,3,0.3333,1
 Lim Hui,3,3,1.0000,0
 Ng Mei,1,3,0.3333,0
-Ong Bo,1,3,0.3333,1
+Ong Bo,1,3,0.3333,0
 Tan Wei,3,3,1.0000,0
-Teo Ray,0,3,0.0000,2
-Wong Kai,1,3,0.3333,0
+Teo Ray,1,3,0.3333,1
+Wong Kai,1,3,0.3333,1
 Spread,,,1.0000,

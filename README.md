@@ -11,9 +11,8 @@ The roster logic exists twice: in VBA inside the workbook, and in Python as a te
 
 ## Status
 
-- The first Windows build (round 1) completed and the workbook's built-in self-test passed on all 9 scenarios, so the VBA reproduced the Python reference results at that time.
-- Round 2 of requirements is under way. PR 1 (the Title column removed from Staff) and PR 2 (special coag per date, and the new yearly cap, rule 8) are in the repository: Python reference, VBA port, both builders, fixtures, tests and these docs. PR 3 (per-person night patterns and opt-outs: four new Staff columns, a rewritten rule 7 and new rules 9 and 10) is in the repository too, as Python reference, VBA port, both builders, fixtures, tests and docs. PR 4 (randomised tie-break) is not started.
-- The VBA of PR 2 and PR 3 has not run yet: these changes were written without Excel. The next Windows build is its first run, and it should print `PASS: 15 scenarios`. Until then treat the VBA as unconfirmed.
+- Every change merged to `main` was first confirmed by a Windows build whose built-in self-test passed, so the VBA reproduces the Python reference results. The self-test now covers 15 scenarios.
+- The second round of requirements is complete: the Title column is gone from Staff; special coag is one active person per date; a yearly cap on active dates (rule 8); per-person night patterns and weekday and holiday opt-outs (rules 7, 9 and 10); and a randomised tie-break between equally fair people. Each change exists in the Python reference, the VBA, both builders, the fixtures and the tests.
 - The Python tests and the VBA source checks run automatically on every push (the CI badge above).
 - The buttons (Expand long weekends, Generate roster, Apply approvals, Start new year) have not yet been confirmed in everyday use. The self-test exercises the roster logic in memory, not the reading and writing of your sheets.
 - The 2027 holiday dates in the sample data are unverified. Check them against the official MOM list before relying on a roster.
@@ -57,7 +56,7 @@ flowchart LR
 | Holidays | Input | Holiday name, Date, Added (Y on rows the long-weekend button created) |
 | LastYear | Input | Who was rostered on each holiday last year |
 | Leave | Input | Staff name, From date, To date, Shift (All, Day, Evening, Night) |
-| Settings | Input | Year, number of slots of each kind, a Y/N switch per rule (rules 1, 2, 4 to 10), and Max active dates (the yearly cap used by rule 8): 16 keys |
+| Settings | Input | Year, number of slots of each kind, a Y/N switch per rule (rules 1, 2, 4 to 10), Max active dates (the yearly cap used by rule 8), and Seed and Seed used (the random tie-break, see below): 18 keys |
 | Roster | Output | One row per date with the person in each slot |
 | Review | Output | One row per GAP: rule not met, reason, candidates, and an Approve column for you |
 | Summary | Output | Per person: active slots, eligible dates, ratio, standby slots; plus the spread |
@@ -81,7 +80,7 @@ The macro never breaks these. Rules 1, 2, 4, 5, 6, 7, 8, 9 and 10 can each be sw
 | 9 | A person takes no active slot on a weekday listed in their Not on weekdays cell. Standby is allowed. An opted-out date is not an eligible date for fairness. |
 | 10 | A person takes no active slot on a date whose holiday name is listed in their Not on holidays cell. Standby is allowed. An opted-out date is not an eligible date for fairness. |
 
-Fairness decides who is tried first: the person with the lowest ratio of active slots so far to eligible dates this year, then the fewest standby slots, then name. In the sample year the spread between the highest and lowest ratio is 0.1750, with 25 seniors among the 30 fictional staff.
+Fairness decides who is tried first: the person with the lowest ratio of active slots so far to eligible dates this year, then the fewest standby slots, then a seeded pseudo-random rank (see "Random tie-break" below), and only then name. In the sample year the spread between the highest and lowest ratio is 0.1750, with 25 seniors among the 30 fictional staff.
 
 When several rosters have the same number of GAPs, the planner prefers the one with fewer GAPs in active slots, and then the one that keeps the senior and special coag rules satisfied (using the standby fallback for special coag where needed).
 
@@ -138,7 +137,17 @@ If the build stops with "Class not registered", that PC has no desktop Excel reg
 5. Open the Roster sheet. Slots that could not be filled show GAP. Work through the Review sheet: each row says which rule was not met and who could be considered. Type a staff name in the Approve column for each row you want to fill. Any staff name is accepted, not only the listed candidates.
 6. On the Review sheet click "Apply approvals". Each approval asks for confirmation and lists the rules it would break. That date's other slots and all earlier dates stay as they are; later dates are regenerated around your choices. When at least one approval is applied, the Approve column is cleared, so entries that were skipped or declined must be typed again.
 
-Clicking "Generate roster" again discards approvals, after asking. The "Run self-test" button on the Settings sheet repeats the built-in check at any time and does not touch your sheets.
+Clicking "Generate roster" again discards approvals, after asking, and gives a new roster (see "Random tie-break" below). The "Run self-test" button on the Settings sheet repeats the built-in check at any time and does not touch your sheets.
+
+## Random tie-break
+
+When two or more people are equally fair for a slot (same ratio of active slots to eligible dates, same number of standby slots), the macro no longer picks the first name alphabetically. It picks by a pseudo-random rank worked out from a seed number and the date, so each click on "Generate roster" can give a different valid roster. Rules and fairness still come first; the shuffle only separates people who are otherwise tied.
+
+- The workbook comes with Seed blank on the Settings sheet. Leave it blank to get a new shuffle each time you click "Generate roster"; your first roster will therefore differ from the pictures above, which were drawn with a fixed seed.
+- If a roster has a GAP, clicking "Generate roster" again may give one without it: a different shuffle can avoid a GAP on dates where staff are tight. The seed that was used is shown in Seed used, and in the message after the roster is generated.
+- To get the same roster again, type that number into Seed (a whole number from 1 to 999999999) and click "Generate roster". The same inputs and the same Seed always give the same roster.
+- Apply approvals reuses Seed used, so the dates it regenerates follow the same choices as the roster on the sheet. If Seed used is blank or not a valid number, Apply approvals and Start new year ask you to click "Generate roster" again.
+- Start new year clears Seed used (the roster it described is gone) and leaves Seed as it is.
 
 ## Starting a new year
 
@@ -150,7 +159,7 @@ Nothing but Windows Excel can run VBA, so the roster logic was written and teste
 
 ```mermaid
 flowchart TD
-    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>359 tests]
+    Py[Python reference engine<br/>python/roster] --> Tests[pytest suite<br/>386 tests]
     Py --> Gen[gen_fixtures.py]
     Scen[15 scenario inputs<br/>fixtures/] --> Gen
     Gen --> Exp[Expected Roster, Review, Summary<br/>fixtures/*/expected_*.csv]

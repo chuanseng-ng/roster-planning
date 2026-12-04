@@ -244,6 +244,7 @@ def test_penalty_prefers_unmet_coag_slot_over_fallback_plus_gap(monkeypatch):
 
 def test_early_stop_matches_exhaustive_search_random(monkeypatch):
     rng = random.Random(20261126)
+    seed_rng = random.Random(7)          # separate stream: the generated cases stay as before
     checked = 0
     cap_bit = 0
     all_dates = ["2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13"]
@@ -266,7 +267,8 @@ def test_early_stop_matches_exhaustive_search_random(monkeypatch):
         if rng.random() < 0.3:
             rules_off.append(2)
         inp = make_inputs(staff, dates, counts=counts, exempt=exempt, leave=leave,
-                          max_active=max_active, rules_off=tuple(rules_off))
+                          max_active=max_active, rules_off=tuple(rules_off),
+                          seed=seed_rng.randint(1, 999999999))
         res = solved(inp)
         ex = solved_exhaustive(inp, monkeypatch)
         if any(ex.cut_short):
@@ -454,6 +456,7 @@ def test_forward_night_block_in_the_search():
 
 def test_early_stop_matches_exhaustive_search_with_options_random(monkeypatch):
     rng = random.Random(20261203)
+    seed_rng = random.Random(11)         # separate stream: the generated cases stay as before
     checked = 0
     options_seen = 0
     base = ["2027-02-%02d" % day for day in range(8, 15)]
@@ -486,7 +489,8 @@ def test_early_stop_matches_exhaustive_search_with_options_random(monkeypatch):
                 rules_off.append(r)
         inp = make_inputs(staff, dates, counts=counts, exempt=exempt, leave=leave,
                           max_active=max_active, rules_off=tuple(rules_off),
-                          no_weekday=no_weekday, no_holiday=no_holiday)
+                          no_weekday=no_weekday, no_holiday=no_holiday,
+                          seed=seed_rng.randint(1, 999999999))
         res = solved(inp)
         ex = solved_exhaustive(inp, monkeypatch)
         if any(ex.cut_short):

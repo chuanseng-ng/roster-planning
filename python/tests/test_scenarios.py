@@ -141,7 +141,7 @@ def test_every_scenario_has_the_cap_settings():
         assert 9 in inp.settings.rules and 10 in inp.settings.rules, name
 
 
-def test_every_scenario_has_the_eight_staff_columns_and_rule_9_10_keys():
+def test_every_scenario_has_the_eight_staff_columns_and_the_seed_keys():
     for name in gen_fixtures.scenario_names():
         raw = gen_fixtures.read_scenario(os.path.join(FIXTURES, name))
         rows = read_csv(os.path.join(FIXTURES, name, "staff.csv"))
@@ -150,8 +150,8 @@ def test_every_scenario_has_the_eight_staff_columns_and_rule_9_10_keys():
         for row in rows[1:]:
             assert len(row) == 8, name
         keys = [r[0] for r in read_csv(os.path.join(FIXTURES, name, "settings.csv"))[1:]]
-        assert keys[-2:] == ["Rule 9", "Rule 10"], name
-        assert len(keys) == 16, name
+        assert keys[-4:] == ["Rule 9", "Rule 10", "Seed", "Seed used"], name
+        assert len(keys) == 18, name
 
 
 def test_normal_year():
@@ -501,3 +501,62 @@ def test_testsheet_lists_every_scenario():
         assert tables == expected, name
         for t in tables:
             assert [l[2] for l in lines if l[0] == name and l[1] == t][0] == "0"
+
+
+def test_every_scenario_has_its_own_fixed_seed_and_a_blank_seed_used():
+    seeds = []
+    for name in gen_fixtures.scenario_names():
+        rows = read_csv(os.path.join(FIXTURES, name, "settings.csv"))[1:]
+        assert rows[-1] == ["Seed used", ""], name
+        assert rows[-2][0] == "Seed", name
+        assert 1 <= int(rows[-2][1]) <= 999999999, name
+        seeds.append(rows[-2][1])
+    assert len(set(seeds)) == len(seeds)
+
+
+# --- seeded tie-break on the whole year ----------------------------------------------
+
+def solve_normal_year_with_seed(seed):
+    raw = gen_fixtures.read_scenario(os.path.join(FIXTURES, "normal_year"))
+    for row in raw.settings:
+        if row[0] == "Seed":
+            row[1] = str(seed)
+    inp = build_inputs(raw)
+    res = new_result(inp)
+    solve_year(inp, res, 0)
+    return inp, res
+
+
+def test_same_seed_gives_the_same_year_roster_twice():
+    inp1, res1 = solve_normal_year_with_seed(4242)
+    inp2, res2 = solve_normal_year_with_seed(4242)
+    assert res1.grid == res2.grid and res1.nodes == res2.nodes
+
+
+def test_different_seeds_give_different_normal_year_rosters():
+    _, res1 = solve_normal_year_with_seed(4242)
+    _, res2 = solve_normal_year_with_seed(4243)
+    assert res1.grid != res2.grid
+
+
+def test_blank_seed_is_the_name_order_roster():
+    inp, res = solve_with_setting("normal_year", "Seed", "")
+    assert inp.settings.seed == 0
+    assert not has_gap(res)
+
+
+def test_seeded_normal_year_roster_stays_valid_for_several_seeds():
+    for seed in (1, 17, 999999999, 123456789):
+        inp, res = solve_normal_year_with_seed(seed)
+        assert not has_gap(res), seed
+        assert check_rules(inp, res, []) == [], seed
+        assert spread_ten_thousandths(inp, res) <= 5000, seed
+
+
+def test_resolving_from_a_middle_date_leaves_later_dates_unchanged():
+    inp, res = solve_normal_year_with_seed(4242)
+    before = [list(row) for row in res.grid]
+    mid = len(inp.dates) // 2
+    assert 0 < mid < len(inp.dates)
+    solve_year(inp, res, mid)
+    assert res.grid == before

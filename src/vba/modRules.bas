@@ -4,6 +4,12 @@ Option Explicit
 ' Eligibility rules and fairness order. Port of python/roster/rules.py and
 ' python/roster/fairness.py. Rule lists are comma-separated ascending, e.g. "3,5".
 
+' Largest value of the pseudo-random generator (Python RAND_M).
+Private Const RAND_M As Long = 2147483647
+
+' Seeded rank of every staff member for the date being ordered (Python date_ranks).
+Private mRanks() As Long
+
 Private Sub AddRule(ByRef ruleList As String, ByVal r As Long)
     If Len(ruleList) = 0 Then
         ruleList = CStr(r)
@@ -353,7 +359,59 @@ Public Function RatioLess(ByVal a1 As Long, ByVal e1 As Long, ByVal a2 As Long, 
     RatioLess = (a1 * e2 < a2 * e1)
 End Function
 
+' One step of the Park-Miller generator with Schrage's method (Python next_rand). Integer only:
+' every intermediate value stays inside the signed 32-bit range. Requires 1 <= x <= RAND_M - 1.
+Public Function NextRand(ByVal x As Long) As Long
+    Dim hi As Long
+    Dim lo As Long
+    Dim y As Long
+
+    hi = x \ 127773
+    lo = x Mod 127773
+    y = 16807& * lo - 2836& * hi
+    If y <= 0 Then
+        y = y + RAND_M
+    End If
+    NextRand = y
+End Function
+
+' Rank per staff index (sheet order) for the date with this Excel serial (Python date_ranks).
+' Seed 0 gives no shuffle: every rank is 0, so the order falls through to the name.
+' The array is resized here (unallocated when nStaff is 0). seedValue is 0 or 1 to 999999999.
+Public Sub DateRanks(ByVal seedValue As Long, ByVal serial As Long, ByVal nStaff As Long, ByRef ranks() As Long)
+    Dim s As Long
+    Dim x As Long
+    Dim k As Long
+
+    If nStaff < 1 Then
+        Erase ranks
+        Exit Sub
+    End If
+    ReDim ranks(0 To nStaff - 1)
+    If seedValue = 0 Then
+        For s = 0 To nStaff - 1
+            ranks(s) = 0
+        Next s
+        Exit Sub
+    End If
+    x = (seedValue Mod (RAND_M - 1)) + 1
+    x = NextRand(x)
+    k = serial Mod (RAND_M - 1)
+    If x <= (RAND_M - 1) - k Then
+        x = x + k
+    Else
+        x = x - ((RAND_M - 1) - k)
+    End If
+    x = NextRand(x)
+    x = NextRand(x)
+    For s = 0 To nStaff - 1
+        x = NextRand(x)
+        ranks(s) = x
+    Next s
+End Sub
+
 ' True when staff x must be tried strictly before staff y (Python _before).
+' mRanks must hold the ranks of the date being ordered.
 Private Function CandBefore(ByVal x As Long, ByVal y As Long) As Boolean
     Dim zx As Boolean
     Dim zy As Boolean
@@ -380,6 +438,10 @@ Private Function CandBefore(ByVal x As Long, ByVal y As Long) As Boolean
         CandBefore = (gStandbyCount(x) < gStandbyCount(y))
         Exit Function
     End If
+    If mRanks(x) <> mRanks(y) Then
+        CandBefore = (mRanks(x) < mRanks(y))
+        Exit Function
+    End If
     nx = Norm(gStaff(x))
     ny = Norm(gStaff(y))
     If StrComp(nx, ny, vbBinaryCompare) <> 0 Then
@@ -389,10 +451,11 @@ Private Function CandBefore(ByVal x As Long, ByVal y As Long) As Boolean
     CandBefore = False
 End Function
 
-' Staff indexes in the order they are tried: staff with no eligible dates last,
-' then lowest active/eligible ratio, then fewest standby, then name. Stable
-' insertion sort. The array is resized here (unallocated when there is no staff).
-Public Sub CandidateOrder(ByRef order() As Long)
+' Staff indexes in the order they are tried for date index d: staff with no eligible dates
+' last, then lowest active/eligible ratio, then fewest standby, then the seeded rank of
+' that date, then name. Stable insertion sort. The array is resized here (unallocated
+' when there is no staff).
+Public Sub CandidateOrder(ByVal d As Long, ByRef order() As Long)
     Dim s As Long
     Dim i As Long
     Dim j As Long
@@ -402,6 +465,7 @@ Public Sub CandidateOrder(ByRef order() As Long)
         Erase order
         Exit Sub
     End If
+    DateRanks gSeed, gDates(d), gStaffCount, mRanks
     ReDim order(0 To gStaffCount - 1)
     For s = 0 To gStaffCount - 1
         order(s) = s

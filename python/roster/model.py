@@ -17,7 +17,8 @@ SWITCHABLE_RULES = [1, 2, 4, 5, 6, 7, 8, 9, 10]
 SETTINGS_KEYS = ["Year", "Count Day", "Count Evening", "Count Night",
                  "Count Standby D/E", "Count Standby N",
                  "Rule 1", "Rule 2", "Rule 4", "Rule 5", "Rule 6", "Rule 7",
-                 "Rule 8", "Max active dates", "Rule 9", "Rule 10"]
+                 "Rule 8", "Max active dates", "Rule 9", "Rule 10",
+                 "Seed", "Seed used"]
 
 @dataclass
 class Slot:
@@ -59,6 +60,7 @@ class Settings:
     counts: list            # 5 ints
     rules: dict             # {1, 2, 4, 5, 6, 7, 8, 9, 10: bool}
     max_active: int         # yearly cap on active dates per person (rule 8)
+    seed: int               # tie-break seed, 1 to 999999999; 0 = no shuffle (name order)
 
 @dataclass
 class Inputs:

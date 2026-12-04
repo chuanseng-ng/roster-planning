@@ -1,7 +1,7 @@
 from roster.model import Settings, Inputs, build_slots, to_serial, norm
 
 def make_inputs(staff, dates, counts=(2, 1, 2, 1, 1), rules_off=(), exempt=(), leave=(),
-                holiday=None, year=2027, max_active=3, no_weekday=(), no_holiday=()):
+                holiday=None, year=2027, max_active=3, no_weekday=(), no_holiday=(), seed=0):
     """staff: list of (name, flags). flags letters: S senior, C special coag,
     d / e / n cannot do Day / Evening / Night, T two nights then two off,
     A night-off-night-off.
@@ -33,7 +33,7 @@ def make_inputs(staff, dates, counts=(2, 1, 2, 1, 1), rules_off=(), exempt=(), l
     if rules[10]:
         for n, d in no_holiday:
             nh[names.index(n)][d] = True
-    return Inputs(Settings(year, list(counts), rules, max_active), build_slots(list(counts)), names,
+    return Inputs(Settings(year, list(counts), rules, max_active, seed), build_slots(list(counts)), names,
                   ['S' in f for _, f in staff], ['C' in f for _, f in staff], cannot,
                   [to_serial(t) for t in dates],
                   holiday or ['H%d' % i for i in range(len(dates))], ex, lv,

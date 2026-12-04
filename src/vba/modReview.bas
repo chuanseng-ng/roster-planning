@@ -251,15 +251,20 @@ End Sub
 ' Python _approved: an approval for exactly cell (d, k) listing the rule.
 Private Function CellApproved(ByVal d As Long, ByVal k As Long, ByVal rule As Long) As Boolean
     Dim a As Long
+    Dim parts() As String
+    Dim i As Long
 
     CellApproved = False
     For a = 0 To gApprCount - 1
         If gApprD(a) = d Then
             If gApprK(a) = k Then
-                If HasRule(Replace(gApprRules(a), " ", ""), rule) Then
-                    CellApproved = True
-                    Exit Function
-                End If
+                parts = Split(gApprRules(a), ",")
+                For i = 0 To UBound(parts)
+                    If modApprovals.RuleOfEntry(parts(i)) = rule Then
+                        CellApproved = True
+                        Exit Function
+                    End If
+                Next i
             End If
         End If
     Next a
@@ -268,15 +273,20 @@ End Function
 ' Python _group_approved: an approval for any cell of group g on date index d listing the rule.
 Private Function GroupApproved(ByVal d As Long, ByVal g As Long, ByVal rule As Long) As Boolean
     Dim a As Long
+    Dim parts() As String
+    Dim i As Long
 
     GroupApproved = False
     For a = 0 To gApprCount - 1
         If gApprD(a) = d Then
             If gSlotGroup(gApprK(a)) = g Then
-                If HasRule(Replace(gApprRules(a), " ", ""), rule) Then
-                    GroupApproved = True
-                    Exit Function
-                End If
+                parts = Split(gApprRules(a), ",")
+                For i = 0 To UBound(parts)
+                    If modApprovals.RuleOfEntry(parts(i)) = rule Then
+                        GroupApproved = True
+                        Exit Function
+                    End If
+                Next i
             End If
         End If
     Next a
@@ -285,14 +295,19 @@ End Function
 ' Python _date_approved: an approval on date index d, in any cell, listing the rule.
 Private Function DateApproved(ByVal d As Long, ByVal rule As Long) As Boolean
     Dim a As Long
+    Dim parts() As String
+    Dim i As Long
 
     DateApproved = False
     For a = 0 To gApprCount - 1
         If gApprD(a) = d Then
-            If HasRule(Replace(gApprRules(a), " ", ""), rule) Then
-                DateApproved = True
-                Exit Function
-            End If
+            parts = Split(gApprRules(a), ",")
+            For i = 0 To UBound(parts)
+                If modApprovals.RuleOfEntry(parts(i)) = rule Then
+                    DateApproved = True
+                    Exit Function
+                End If
+            Next i
         End If
     Next a
 End Function

@@ -129,16 +129,28 @@ def test_guide_names_the_module_and_macro():
     assert "BuildPlanner" in GUIDE
 
 
-def test_both_builders_expect_16_settings_keys():
+def test_both_builders_expect_18_settings_keys():
     from roster import model
-    assert len(model.SETTINGS_KEYS) == 16
+    assert len(model.SETTINGS_KEYS) == 18
     rows = (ROOT / "fixtures" / "normal_year" / "settings.csv").read_text(encoding="ascii").splitlines()
-    assert len(rows) == 17                                  # header + 16 keys
-    assert re.search(r"\$nSet -ne 16\b", PS1)
-    assert "should hold 16 keys" in PS1
-    assert "# Settings rows 2-17" in PS1
-    assert "If rowCount <> 17 Then" in BAS
-    assert "a header and 16 keys" in BAS
-    assert "ReDim block(1 To 16, 1 To 2)" in BAS
-    assert "For r = 1 To 16" in BAS
-    assert "ws.Cells(17, 2)).Value2 = block" in BAS
+    assert len(rows) == 19                                  # header + 18 keys
+    assert re.search(r"\$nSet -ne 18\b", PS1)
+    assert "should hold 18 keys" in PS1
+    assert "# Settings rows 2-19" in PS1
+    assert "If rowCount <> 19 Then" in BAS
+    assert "a header and 18 keys" in BAS
+    assert "ReDim block(1 To 18, 1 To 2)" in BAS
+    assert "For r = 1 To 18" in BAS
+    assert "ws.Cells(19, 2)).Value2 = block" in BAS
+
+
+def test_settings_note_has_the_seed_line_in_both_builders():
+    assert "'Seed: blank = new shuffle each time.'" in PS1
+    assert '"Seed: blank = new shuffle each time."' in BAS
+
+
+def test_both_builders_ship_a_blank_seed():
+    # The sample settings carry a fixed Seed for the self-test fixtures, but the Settings sheet of
+    # the built workbook must leave Seed blank so each Generate roster gives a new shuffle.
+    assert "if ($src[0] -ne 'Seed') { $setData[$r, 1] = $src[1] }" in PS1
+    assert 'If csvRows(r + 1, 1) <> "Seed" Then' in BAS

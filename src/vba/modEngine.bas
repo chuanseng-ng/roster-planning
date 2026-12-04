@@ -663,7 +663,7 @@ Public Sub SolveDate(ByVal d As Long)
             mBest(k) = EMPTY_CELL
         Next k
     End If
-    modRules.CandidateOrder mOrder
+    modRules.CandidateOrder d, mOrder
     If ns > 0 Then
         ReDim mUsed(0 To ns - 1)
         For s = 0 To ns - 1

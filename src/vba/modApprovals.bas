@@ -6,7 +6,7 @@ Option Explicit
 
 ' The rule number held by one list entry: 1 to 10 for a whole number of one or two digits,
 ' else 0. "10" is the number ten, never rule 1 followed by 0.
-Private Function RuleOfEntry(ByVal entry As String) As Long
+Public Function RuleOfEntry(ByVal entry As String) As Long
     Dim p As String
     Dim i As Long
     Dim ok As Boolean

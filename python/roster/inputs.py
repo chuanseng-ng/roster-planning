@@ -42,7 +42,11 @@ def build_inputs(raw):
     for r in (1, 2, 4, 5, 6, 7, 8, 9, 10):
         rules[r] = norm(find_setting(raw, "Rule " + str(r))) == "Y"
     max_active = int(find_setting(raw, "Max active dates").strip(' '))
-    settings = Settings(year, counts, rules, max_active)
+    seed_text = find_setting(raw, "Seed").strip(' ')
+    seed = 0
+    if seed_text != "":
+        seed = int(seed_text)
+    settings = Settings(year, counts, rules, max_active, seed)
 
     names = []
     keys = []

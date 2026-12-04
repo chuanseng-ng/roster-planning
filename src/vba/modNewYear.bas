@@ -23,7 +23,7 @@ Private Function YearRow() As Long
 
     YearRow = 0
     Set ws = ThisWorkbook.Worksheets("Settings")
-    For r = 2 To 17
+    For r = 2 To 19
         v = ws.Cells(r, 1).Value2
         If Not IsError(v) Then
             If StrComp(Norm(CStr(v)), "YEAR", vbBinaryCompare) = 0 Then
@@ -43,6 +43,7 @@ Public Sub DoStartNewYear()
     Dim k As Long
     Dim n As Long
     Dim r As Long
+    Dim seedRow As Long
 
     If MsgBox("Start a new year? The current roster is saved as Last year, then Holidays, Leave, " & _
               "Roster, Review, Summary and Approvals are cleared and Year goes up by one.", _
@@ -106,5 +107,8 @@ Public Sub DoStartNewYear()
 
     Set wsS = ThisWorkbook.Worksheets("Settings")
     wsS.Cells(yRow, 2).Value2 = gYear + 1
+    ' The roster that Seed used described is gone; Seed itself is left as it is.
+    seedRow = modIO.SettingsRowOf("Seed used")
+    If seedRow > 0 Then wsS.Cells(seedRow, 2).ClearContents
     modMain.ShowMessages "New year", "Done. Year is now " & CStr(gYear + 1) & ". Last year holds the roster just ended."
 End Sub
